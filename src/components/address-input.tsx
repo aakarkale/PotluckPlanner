@@ -160,8 +160,8 @@ export function AddressInput({
         ref={inputRef}
         id={id}
         value={value}
-        // pr-9 is unconditional so the text doesn't shift when the spinner shows.
-        className="pr-9"
+        // pr-10 is unconditional so the text doesn't shift when the spinner shows.
+        className="pr-10"
         onChange={(event) => {
           typed.current = true
           dismissed.current = false
@@ -191,7 +191,7 @@ export function AddressInput({
         }
       />
       {loading && (
-        <Loader2 className="text-muted-foreground pointer-events-none absolute top-2.5 right-3 size-4 animate-spin" />
+        <Loader2 className="text-muted-foreground pointer-events-none absolute top-3.5 right-3.5 size-4 animate-spin" />
       )}
       <span role="status" aria-live="polite" className="sr-only">
         {status}
@@ -203,7 +203,7 @@ export function AddressInput({
         role="listbox"
         aria-label="Address suggestions"
         className={cn(
-          'bg-popover text-popover-foreground absolute right-0 left-0 z-50 max-h-56 overflow-y-auto rounded-md border p-1 shadow-md',
+          'bg-popover text-popover-foreground absolute right-0 left-0 z-50 max-h-56 overflow-y-auto rounded-lg border-[1.5px] border-primary p-1',
           dropUp ? 'bottom-full mb-1' : 'top-full mt-1',
           !isOpen && 'hidden',
         )}
@@ -221,7 +221,7 @@ export function AddressInput({
             }}
             onMouseEnter={() => setHighlight(index)}
             className={cn(
-              'flex cursor-pointer items-start gap-2 rounded-sm px-2 py-1.5 text-sm',
+              'flex cursor-pointer items-start gap-2 rounded-md px-2.5 py-2 text-sm',
               index === highlight && 'bg-accent text-accent-foreground',
             )}
           >

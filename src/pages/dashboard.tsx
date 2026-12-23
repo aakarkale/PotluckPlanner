@@ -1,21 +1,10 @@
-import {
-  CalendarDays,
-  HandPlatter,
-  KeyRound,
-  Link2,
-  Loader2,
-  LogOut,
-  MapPin,
-  PartyPopper,
-  Plus,
-  UtensilsCrossed,
-} from 'lucide-react'
+import { KeyRound, Link2, Loader2, LogOut, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { DishPrint } from '@/components/dish-print'
+import { EmptyState } from '@/components/empty-state'
 import { EventFormDialog } from '@/components/event-form-dialog'
 import { Header } from '@/components/header'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -32,6 +21,8 @@ import { useTitle } from '@/hooks/use-title'
 import { Link, navigate } from '@/lib/router'
 import { copyEventLink, formatEventDate } from '@/lib/share'
 import type { PotluckEventSummary } from '@/lib/types'
+import { cn } from '@/lib/utils'
+import { coverDishes } from '@/print/covers'
 
 function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [current, setCurrent] = useState('')
@@ -101,68 +92,61 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 function EventCard({ event }: { event: PotluckEventSummary }) {
   const coverage =
     event.guestCount > 0 ? Math.round((event.totalServings / event.guestCount) * 100) : null
+  const details = [event.date && formatEventDate(event.date), event.location].filter(Boolean)
 
   return (
-    <Card data-testid="event-card" className="gap-3 py-4">
-      <div className="flex items-start justify-between gap-2 px-4">
-        <div className="min-w-0">
-          <Link
-            to={`/p/${event.slug}`}
-            className="hover:text-primary truncate text-base font-semibold transition-colors"
-          >
-            {event.name}
-          </Link>
-          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            {event.date && (
-              <span className="flex items-center gap-1">
-                <CalendarDays className="size-3.5" />
-                {formatEventDate(event.date)}
-              </span>
-            )}
-            {event.location && (
-              <span className="flex min-w-0 items-center gap-1">
-                <MapPin className="size-3.5 shrink-0" />
-                <span className="truncate">{event.location}</span>
-              </span>
-            )}
-          </div>
-        </div>
+    <div
+      data-testid="event-card"
+      className="border-primary relative overflow-hidden rounded-2xl border-2 py-5 pr-4 pl-28 sm:pr-5 sm:pl-44"
+    >
+      <DishPrint
+        kind={coverDishes(event.name)[1]}
+        size={184}
+        className="absolute top-1/2 -left-24 -translate-y-1/2 sm:-left-10"
+      />
+
+      <Link
+        to={`/p/${event.slug}`}
+        className="font-display line-clamp-2 text-2xl leading-tight break-words underline-offset-4 hover:underline"
+      >
+        {event.name}
+      </Link>
+      {details.length > 0 && (
+        <p className="text-muted-foreground mt-1 truncate text-sm">{details.join(', ')}</p>
+      )}
+
+      <p className="mt-3 text-sm font-semibold">
+        {event.dishCount} {event.dishCount === 1 ? 'dish' : 'dishes'}, {event.totalServings}{' '}
+        {event.totalServings === 1 ? 'serving' : 'servings'}
         {event.unclaimedCount > 0 && (
-          <Badge variant="secondary" className="border-unclaimed-border bg-unclaimed text-unclaimed-foreground shrink-0 border">
-            {event.unclaimedCount} unclaimed
-          </Badge>
+          <span className="text-unclaimed-foreground">, {event.unclaimedCount} unclaimed</span>
         )}
-      </div>
+      </p>
+      {coverage !== null && (
+        <div className="mt-2 flex items-center gap-2.5">
+          <div
+            aria-hidden
+            className={cn(
+              'h-3 min-w-0 flex-1 overflow-hidden rounded-full border-2',
+              coverage >= 100 ? 'border-primary' : 'border-ink-tomato',
+            )}
+          >
+            <div className="bg-primary h-full" style={{ width: `${Math.min(100, coverage)}%` }} />
+          </div>
+          <span className="text-sm font-semibold tabular-nums">{coverage}% covered</span>
+        </div>
+      )}
 
-      <div className="text-muted-foreground flex items-center gap-4 px-4 text-sm">
-        <span className="flex items-center gap-1.5">
-          <UtensilsCrossed className="size-3.5" />
-          {event.dishCount} {event.dishCount === 1 ? 'dish' : 'dishes'}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <HandPlatter className="size-3.5" />
-          {event.totalServings} servings
-        </span>
-        {coverage !== null && (
-          <span className="tabular-nums">{coverage}% covered</span>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2 px-4">
-        <Button asChild size="sm" className="flex-1">
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button asChild size="sm">
           <Link to={`/p/${event.slug}`}>Open</Link>
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="flex-1"
-          onClick={() => copyEventLink(event.slug)}
-        >
+        <Button size="sm" variant="outline" onClick={() => copyEventLink(event.slug)}>
           <Link2 />
           Copy link
         </Button>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -205,7 +189,7 @@ export default function DashboardPage() {
           aria-label="Change password"
           onClick={() => setPasswordOpen(true)}
         >
-          <KeyRound className="size-4.5" />
+          <KeyRound className="size-5" />
         </Button>
         <Button
           variant="ghost"
@@ -219,10 +203,10 @@ export default function DashboardPage() {
       </Header>
 
       <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">Your potlucks</h1>
-            <p className="text-muted-foreground text-sm">Signed in as {user.name}</p>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="font-display text-4xl leading-none sm:text-5xl">Your potlucks</h1>
+            <p className="text-muted-foreground mt-2 truncate">Signed in as {user.name}</p>
           </div>
           <Button onClick={() => setCreateOpen(true)}>
             <Plus />
@@ -236,31 +220,22 @@ export default function DashboardPage() {
             Loading your potlucks…
           </div>
         ) : events.isError ? (
-          <Card>
-            <CardContent className="text-muted-foreground py-8 text-center text-sm">
-              <p className="text-foreground mb-1 font-medium">Couldn&apos;t load your potlucks</p>
-              <p>Check your connection — retrying automatically.</p>
-            </CardContent>
-          </Card>
+          <EmptyState
+            title="Couldn't load your potlucks"
+            text="Check your connection. We're retrying automatically."
+          />
         ) : events.data.length === 0 ? (
-          <Card>
-            <CardContent className="text-muted-foreground flex flex-col items-center gap-3 py-12 text-center">
-              <PartyPopper className="size-10 opacity-50" />
-              <div>
-                <p className="text-foreground font-medium">No potlucks yet</p>
-                <p className="mt-1 text-sm">
-                  Create your first one — you&apos;ll get a link your guests can open without
-                  signing up.
-                </p>
-              </div>
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus />
-                Create a potluck
-              </Button>
-            </CardContent>
-          </Card>
+          <EmptyState
+            title="No potlucks yet"
+            text="Create your first one and you'll get a link your guests can open without signing up."
+          >
+            <Button size="lg" onClick={() => setCreateOpen(true)}>
+              <Plus />
+              Create a potluck
+            </Button>
+          </EmptyState>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             {events.data.map((event) => (
               <EventCard key={event.id} event={event} />
             ))}

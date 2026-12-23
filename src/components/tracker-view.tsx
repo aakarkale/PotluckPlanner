@@ -1,8 +1,9 @@
-import { CookingPot, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ClaimDialog } from '@/components/claim-dialog'
 import { DishCard } from '@/components/dish-card'
 import { DishFormDialog } from '@/components/dish-form-dialog'
+import { EmptyState } from '@/components/empty-state'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,7 +15,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import {
   useClaimDish,
   useCreateDish,
@@ -95,12 +95,17 @@ export function TrackerView({ slug, dishes, isHost }: TrackerViewProps) {
             <button
               key={f.value}
               type="button"
+              aria-pressed={filter === f.value}
               onClick={() => setFilter(f.value)}
               className={cn(
-                'rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+                'focus-visible:ring-ring/50 rounded-full border-[1.5px] px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px]',
                 filter === f.value
                   ? 'border-primary bg-primary text-primary-foreground'
-                  : 'bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                  : 'border-border hover:border-primary',
+                f.value === 'unclaimed' &&
+                  unclaimedCount > 0 &&
+                  filter !== 'unclaimed' &&
+                  'border-unclaimed-border text-unclaimed-foreground',
               )}
             >
               {f.label}
@@ -110,21 +115,16 @@ export function TrackerView({ slug, dishes, isHost }: TrackerViewProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <Card>
-          <CardContent className="text-muted-foreground flex flex-col items-center gap-2 py-8 text-center">
-            <CookingPot className="size-8 opacity-50" />
-            {dishes.length === 0 ? (
-              <>
-                <p className="text-foreground font-medium">No dishes yet</p>
-                <p className="text-sm">
-                  Add the first dish, or share the link so friends can pitch in.
-                </p>
-              </>
-            ) : (
-              <p className="text-sm">No dishes match this filter.</p>
-            )}
-          </CardContent>
-        </Card>
+        dishes.length === 0 ? (
+          <EmptyState
+            title="No dishes yet"
+            text="Add the first dish, or share the link so friends can pitch in."
+          />
+        ) : filter === 'unclaimed' ? (
+          <EmptyState title="Nothing left to claim" text="Every dish has a name on it." />
+        ) : (
+          <EmptyState title="Nothing here yet" text="No dishes match this filter." />
+        )
       ) : (
         <div className="flex flex-col gap-3">
           {filtered.map((dish) => (

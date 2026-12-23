@@ -2,63 +2,111 @@
 @import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
+/* Room for words beside a picture. Matches `isWide` in landing/scene.ts. */
+@custom-variant wide (@media (min-width: 860px) and (min-aspect-ratio: 21/20));
 
-:root {
-  --background: oklch(0.985 0.006 85);
-  --foreground: oklch(0.25 0.02 50);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.25 0.02 50);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.25 0.02 50);
-  --primary: oklch(0.6 0.15 45);
-  --primary-foreground: oklch(0.99 0.008 85);
-  --secondary: oklch(0.945 0.014 80);
-  --secondary-foreground: oklch(0.32 0.025 50);
-  --muted: oklch(0.955 0.01 85);
-  --muted-foreground: oklch(0.51 0.02 60);
-  --accent: oklch(0.94 0.028 70);
-  --accent-foreground: oklch(0.3 0.03 50);
-  --destructive: oklch(0.55 0.19 27);
-  --destructive-foreground: oklch(0.99 0.008 85);
-  --border: oklch(0.905 0.012 80);
-  --input: oklch(0.89 0.012 80);
-  --ring: oklch(0.6 0.15 45);
-  --success: oklch(0.55 0.13 150);
-  --warning: oklch(0.6 0.12 70);
-  --unclaimed: oklch(0.975 0.04 95);
-  --unclaimed-border: oklch(0.87 0.07 92);
-  --unclaimed-foreground: oklch(0.5 0.09 78);
-  --radius: 0.625rem;
+/* Caprasimo (headlines) and Figtree (everything else), both under the SIL Open
+   Font License; licence texts sit next to the files. */
+@font-face {
+  font-family: 'Caprasimo';
+  src: url('./assets/fonts/caprasimo-latin-ext-400-normal.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Caprasimo';
+  src: url('./assets/fonts/caprasimo-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Figtree';
+  src: url('./assets/fonts/figtree-latin-ext-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Figtree';
+  src: url('./assets/fonts/figtree-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/*
+ * A two-ink print job. Blue is the working ink: text, buttons, anything that is
+ * settled. Tomato is the second plate and always means "still needed": an
+ * unclaimed dish, missing servings, or a destructive action. Nothing else gets
+ * a hue. `--overprint` is where the two inks land on top of each other.
+ */
+:root {
+  --ink-blue: #1f3fd0;
+  --ink-tomato: #ff5436;
+  --overprint: #2b1550;
+
+  --background: #ffffff;
+  --foreground: #182c98;
+  --card: #ffffff;
+  --card-foreground: #182c98;
+  --popover: #ffffff;
+  --popover-foreground: #182c98;
+  --primary: #1f3fd0;
+  --primary-foreground: #ffffff;
+  --secondary: #e8ecfd;
+  --secondary-foreground: #182c98;
+  --muted: #eef1fe;
+  --muted-foreground: #4a5bb5;
+  --accent: #e8ecfd;
+  --accent-foreground: #182c98;
+  --destructive: #c62f17;
+  --destructive-foreground: #ffffff;
+  --border: #c5cef5;
+  --input: #7686d9;
+  --ring: #1f3fd0;
+  --unclaimed: #fff1ed;
+  --unclaimed-border: #ff5436;
+  --unclaimed-foreground: #c22c14;
+  --radius: 0.75rem;
+}
+
+/* Blue paper: the working ink turns pale, tomato stays tomato. */
 .dark {
-  --background: oklch(0.185 0.012 55);
-  --foreground: oklch(0.93 0.01 85);
-  --card: oklch(0.225 0.014 55);
-  --card-foreground: oklch(0.93 0.01 85);
-  --popover: oklch(0.225 0.014 55);
-  --popover-foreground: oklch(0.93 0.01 85);
-  --primary: oklch(0.71 0.14 48);
-  --primary-foreground: oklch(0.17 0.02 50);
-  --secondary: oklch(0.28 0.016 55);
-  --secondary-foreground: oklch(0.88 0.012 80);
-  --muted: oklch(0.265 0.013 55);
-  --muted-foreground: oklch(0.69 0.015 70);
-  --accent: oklch(0.3 0.03 60);
-  --accent-foreground: oklch(0.9 0.02 75);
-  --destructive: oklch(0.63 0.18 25);
-  --destructive-foreground: oklch(0.97 0.01 85);
-  --border: oklch(0.3 0.014 55);
-  --input: oklch(0.33 0.015 55);
-  --ring: oklch(0.71 0.14 48);
-  --success: oklch(0.71 0.13 150);
-  --warning: oklch(0.76 0.11 80);
-  --unclaimed: oklch(0.255 0.032 85);
-  --unclaimed-border: oklch(0.43 0.06 88);
-  --unclaimed-foreground: oklch(0.82 0.09 92);
+  --ink-blue: #e8ecff;
+  --ink-tomato: #ff6a4d;
+  --overprint: #c9d3ff;
+
+  --background: #16226b;
+  --foreground: #eef1ff;
+  --card: #16226b;
+  --card-foreground: #eef1ff;
+  --popover: #1d2b80;
+  --popover-foreground: #eef1ff;
+  --primary: #e8ecff;
+  --primary-foreground: #16226b;
+  --secondary: #26358f;
+  --secondary-foreground: #eef1ff;
+  --muted: #1f2d82;
+  --muted-foreground: #b6c1f3;
+  --accent: #2a3a99;
+  --accent-foreground: #eef1ff;
+  --destructive: #ff7e64;
+  --destructive-foreground: #16226b;
+  --border: #4152b0;
+  --input: #7485d9;
+  --ring: #e8ecff;
+  --unclaimed: #372463;
+  --unclaimed-border: #ff6a4d;
+  --unclaimed-foreground: #ffab98;
 }
 
 @theme inline {
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Caprasimo', 'Cooper Black', 'Rockwell', Georgia, serif;
+
+  --color-ink-blue: var(--ink-blue);
+  --color-ink-tomato: var(--ink-tomato);
+  --color-overprint: var(--overprint);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -78,8 +126,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
   --color-unclaimed: var(--unclaimed);
   --color-unclaimed-border: var(--unclaimed-border);
   --color-unclaimed-foreground: var(--unclaimed-foreground);
@@ -97,7 +143,51 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  ::selection {
+    background: var(--ink-tomato);
+    color: #fff;
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+
+/* A flat tint made of dots rather than grey, coloured by `color`. */
+@utility tint-dots {
+  background-image: radial-gradient(circle at center, currentColor 0 1.1px, transparent 1.6px);
+  background-size: 5px 5px;
+}
+
+/* A claimed dish gets its name stamped on. */
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(-3deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-3deg);
+  }
+  to {
+    transform: scale(1) rotate(-3deg);
+  }
+}
+@utility animate-stamp {
+  animation: stamp 280ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

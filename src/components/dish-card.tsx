@@ -1,9 +1,10 @@
-import { HandHeart, Pencil, Trash2, User, Users } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Pencil, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { DishPrint } from '@/components/dish-print'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { CATEGORY_LABELS, type Dish } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { dishKindFor } from '@/print/dishes'
 
 interface DishCardProps {
   dish: Dish
@@ -13,35 +14,57 @@ interface DishCardProps {
   onDelete: (dish: Dish) => void
 }
 
+/** True once a dish has gone from unclaimed to claimed while on screen, whether
+ *  this guest claimed it or somebody else's claim arrived with a poll. */
+function useJustClaimed(claimed: boolean) {
+  const [justClaimed, setJustClaimed] = useState(false)
+  const before = useRef(claimed)
+  useEffect(() => {
+    setJustClaimed((current) => claimed && (current || !before.current))
+    before.current = claimed
+  }, [claimed])
+  return justClaimed
+}
+
+/** One dish on the menu. Tomato means it still needs someone; blue is sorted. */
 export function DishCard({ dish, isHost, onClaim, onEdit, onDelete }: DishCardProps) {
   const unclaimed = dish.broughtBy === null
   const canManage = dish.mine || isHost
+  const justClaimed = useJustClaimed(!unclaimed)
 
   return (
-    <Card
+    <div
       data-testid="dish-card"
       className={cn(
-        'gap-3 py-3.5 transition-colors',
-        unclaimed ? 'border-unclaimed-border bg-unclaimed' : 'bg-muted/40',
+        'relative flex min-h-28 flex-col justify-center gap-2 overflow-hidden rounded-xl border-[1.5px] py-3.5 pr-3 pl-26 transition-colors duration-300 sm:pl-30',
+        unclaimed ? 'border-unclaimed-border bg-unclaimed' : 'border-border bg-card',
       )}
     >
-      <div className="flex items-start justify-between gap-2 px-4">
-        <div className="min-w-0">
-          <p className="truncate font-medium">{dish.name}</p>
-          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <Badge variant="secondary">{CATEGORY_LABELS[dish.category]}</Badge>
-            <span className="flex items-center gap-1">
-              <Users className="size-3.5" />
-              Serves {dish.servings}
-            </span>
-          </div>
+      {/* Half the plate runs off the edge, so the dots stay big enough to read. */}
+      <DishPrint
+        kind={dishKindFor(dish.name, dish.category)}
+        size={132}
+        className={cn(
+          'absolute top-1/2 -left-12 -translate-y-1/2 sm:-left-9',
+          unclaimed && 'mix-blend-multiply dark:mix-blend-normal',
+        )}
+      />
+
+      <div className="flex items-start justify-between gap-1">
+        <div className="min-w-0 pt-0.5">
+          <p className="line-clamp-2 text-lg leading-snug font-bold text-balance break-words">
+            {dish.name}
+          </p>
+          <p className="text-muted-foreground mt-0.5 text-sm">
+            {CATEGORY_LABELS[dish.category]}, <span>Serves {dish.servings}</span>
+          </p>
         </div>
         {canManage && (
-          <div className="flex shrink-0 gap-0.5">
+          <div className="flex shrink-0">
             <Button
               variant="ghost"
               size="icon"
-              className="size-8"
+              className="size-9"
               aria-label={`Edit ${dish.name}`}
               onClick={() => onEdit(dish)}
             >
@@ -50,7 +73,7 @@ export function DishCard({ dish, isHost, onClaim, onEdit, onDelete }: DishCardPr
             <Button
               variant="ghost"
               size="icon"
-              className="text-destructive hover:text-destructive size-8"
+              className="text-destructive hover:text-destructive size-9"
               aria-label={`Delete ${dish.name}`}
               onClick={() => onDelete(dish)}
             >
@@ -59,24 +82,27 @@ export function DishCard({ dish, isHost, onClaim, onEdit, onDelete }: DishCardPr
           </div>
         )}
       </div>
-      <div className="flex items-center justify-between gap-2 px-4">
-        {unclaimed ? (
-          <>
-            <span className="text-unclaimed-foreground flex items-center gap-1.5 text-sm font-medium">
-              <HandHeart className="size-4" />
-              Up for grabs
-            </span>
-            <Button size="sm" onClick={() => onClaim(dish)}>
-              Claim
-            </Button>
-          </>
-        ) : (
-          <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
-            <User className="size-4" />
-            Brought by <span className="text-foreground font-medium">{dish.broughtBy}</span>
+
+      {unclaimed ? (
+        <div className="flex items-center justify-between gap-2 pr-1">
+          <span className="text-unclaimed-foreground text-sm font-bold">Up for grabs</span>
+          <Button variant="claim" size="sm" onClick={() => onClaim(dish)}>
+            Claim
+          </Button>
+        </div>
+      ) : (
+        <p className="text-muted-foreground min-w-0 truncate text-sm">
+          Brought by{' '}
+          <span
+            className={cn(
+              'text-foreground font-display inline-block text-base',
+              justClaimed && 'animate-stamp',
+            )}
+          >
+            {dish.broughtBy}
           </span>
-        )}
-      </div>
-    </Card>
+        </p>
+      )}
+    </div>
   )
 }

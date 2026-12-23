@@ -41,20 +41,33 @@ README.md for architecture.
 - No emojis in the UI; lucide-react icons only. Light/dark theme toggle in the
   header (storage key `potluck-theme`, pre-paint script in `index.html`).
 - Mobile-first: most users are on phones. App views stay inside `max-w-2xl`;
-  the landing page may use wider marketing sections (`max-w-5xl`). Test at
+  the landing page may use wider marketing sections (`max-w-6xl`). Test at
   ~390 px width.
+- The look is a two-ink printed cookbook, and the inks mean something. Blue is
+  the working ink (text, buttons, anything settled); tomato always means "still
+  needed" (unclaimed, servings short, destructive). No other hues in the UI. In
+  the dark theme the paper turns blue and the working ink pale, so never write
+  copy that calls a settled thing "blue". Tokens are in `src/index.css`;
+  canvas code reads the same colours from `src/print/inks.ts`, so change both.
+- Pictures are printed by `src/print/` (separate into two plates, then screen
+  into dots). Dishes are drawn in code (`dishes.ts`); add a dish there plus its
+  names in `NAMED_DISHES`. Event covers are chosen from the name in
+  `covers.ts`: a bundled photo, or drawn dishes when there is no honest photo.
+- Photos in `src/assets/photos/` are real photographs. Never add AI-generated
+  images. Every photo needs a row in `CREDITS.md` there with its licence.
+- Motion: one big moment, on the landing page only (`src/pages/landing/`).
+  `gsap` and `lenis` may be imported only from `landing/scene.ts`, which loads
+  on demand; guests on `/p/<slug>` must never download it (tested). Everything
+  there needs a still version for `prefers-reduced-motion`. App screens get
+  small, quick transitions and nothing more.
 - Live updates are polling by design (1.5 s on the event page, 5 s on the
   dashboard) — don't introduce websockets or Supabase Realtime without being
   asked.
 - Keep dependencies lean: no supabase-js (the ~50-line `src/lib/rpc.ts` is
   the client; note the `potluck_` RPC prefix default), only the shadcn
   components actually used.
-- Two keyless third-party APIs are called from the browser: Photon
-  (`src/lib/geocode.ts`, address suggestions) and Openverse
-  (`src/lib/event-image.ts`, header artwork). Rules: no API keys ever; both
-  fail silently to the pre-feature UI; both bound by an AbortSignal timeout;
-  artwork stays `license=cc0,pdm` + `mature=false` behind a blur, is cached in
-  localStorage, and only ever sends the curated vocabulary in `THEMES` — never
-  the host's own event-name words. Address lookups run only while the host is
-  actively typing (never on a prefilled value). E2E stubs both via
-  `page.route` — keep new tests hermetic.
+- One keyless third-party API is called from the browser: Photon
+  (`src/lib/geocode.ts`, address suggestions). Rules: no API keys ever; it
+  fails silently to a plain text field, bound by an AbortSignal timeout.
+  Lookups run only while the host is actively typing (never on a prefilled
+  value). E2E stubs it via `page.route` — keep new tests hermetic.

@@ -1,7 +1,7 @@
-import { Check, Gauge, HandPlatter, Pencil, Users, UtensilsCrossed, X } from 'lucide-react'
+import { Check, Pencil, X } from 'lucide-react'
 import { useState } from 'react'
+import { ServingDots } from '@/components/serving-dots'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useSetGuestCount } from '@/hooks/use-potluck'
 import { CATEGORIES, CATEGORY_PLURAL_LABELS, type Dish, type PotluckEvent } from '@/lib/types'
@@ -12,25 +12,17 @@ interface OverviewViewProps {
   dishes: Dish[]
 }
 
-function StatCard({
-  icon: Icon,
-  label,
-  children,
-}: {
-  icon: React.ComponentType<{ className?: string }>
-  label: string
-  children: React.ReactNode
-}) {
+/** One line of the recipe's facts: label, dotted leader, value. */
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <Card className="gap-2 py-3.5" data-testid={`stat-${label.toLowerCase().replace(/\s+/g, '-')}`}>
-      <CardHeader className="flex-row items-center gap-1.5">
-        <Icon className="text-muted-foreground size-4" />
-        <CardTitle className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-          {label}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+    <div
+      className="flex min-h-13 items-center gap-3 py-1.5"
+      data-testid={`stat-${label.toLowerCase().replace(/\s+/g, '-')}`}
+    >
+      <span className="font-semibold">{label}</span>
+      <span aria-hidden className="border-border mt-2 min-w-4 flex-1 border-b-2 border-dotted" />
+      {children}
+    </div>
   )
 }
 
@@ -44,15 +36,6 @@ export function OverviewView({ event, dishes }: OverviewViewProps) {
   const { guestCount } = event
   const coverage = guestCount > 0 ? Math.round((totalServings / guestCount) * 100) : null
   const shortBy = Math.max(0, guestCount - totalServings)
-
-  const coverageColor =
-    coverage === null
-      ? 'text-muted-foreground'
-      : coverage >= 100
-        ? 'text-success'
-        : coverage >= 60
-          ? 'text-warning'
-          : 'text-destructive'
 
   const startEditing = () => {
     setDraft(String(guestCount))
@@ -68,17 +51,37 @@ export function OverviewView({ event, dishes }: OverviewViewProps) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3">
-        <StatCard icon={UtensilsCrossed} label="Total Items">
-          <p className="text-2xl font-semibold tabular-nums">{totalItems}</p>
-        </StatCard>
+    <div className="flex flex-col gap-8 pt-2">
+      <section data-testid="stat-coverage">
+        <h2 className="font-semibold">Coverage</h2>
+        <p
+          className={cn(
+            'font-display mt-1 text-7xl leading-none tabular-nums',
+            shortBy > 0 && 'text-unclaimed-foreground',
+          )}
+        >
+          {coverage === null ? '—' : `${coverage}%`}
+        </p>
+        <p className="mt-2 text-lg">
+          {coverage === null
+            ? event.isHost
+              ? 'Set a guest count to see who is covered.'
+              : 'No guest count yet.'
+            : shortBy > 0
+              ? `${shortBy} serving${shortBy === 1 ? '' : 's'} short.`
+              : "Everyone's covered."}
+        </p>
+        <ServingDots servings={totalServings} guests={guestCount} className="mt-5" />
+      </section>
 
-        <StatCard icon={HandPlatter} label="Total Servings">
-          <p className="text-2xl font-semibold tabular-nums">{totalServings}</p>
-        </StatCard>
-
-        <StatCard icon={Users} label="Guest Count">
+      <section>
+        <Fact label="Total Items">
+          <span className="font-display text-2xl tabular-nums">{totalItems}</span>
+        </Fact>
+        <Fact label="Total Servings">
+          <span className="font-display text-2xl tabular-nums">{totalServings}</span>
+        </Fact>
+        <Fact label="Guest Count">
           {editingGuests && event.isHost ? (
             <form
               className="flex items-center gap-1"
@@ -94,97 +97,74 @@ export function OverviewView({ event, dishes }: OverviewViewProps) {
                 max={9999}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                className="h-8 w-16 px-2 text-lg font-semibold"
+                className="h-10 w-20 px-2.5 text-lg font-semibold"
+                aria-label="Guest count"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') setEditingGuests(false)
                 }}
               />
-              <Button type="submit" variant="ghost" size="icon" className="size-7" aria-label="Save guest count">
-                <Check className="size-4" />
+              <Button type="submit" size="icon" aria-label="Save guest count">
+                <Check className="size-4.5" />
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-7"
                 aria-label="Cancel"
                 onClick={() => setEditingGuests(false)}
               >
-                <X className="size-4" />
+                <X className="size-4.5" />
               </Button>
             </form>
           ) : (
-            <div className="flex items-center gap-1">
-              <p className="text-2xl font-semibold tabular-nums">{guestCount}</p>
+            <span className="flex items-center gap-1">
+              <span className="font-display text-2xl tabular-nums">{guestCount}</span>
               {event.isHost && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-7"
                   aria-label="Edit guest count"
                   onClick={startEditing}
                 >
-                  <Pencil className="size-3.5" />
+                  <Pencil className="size-4" />
                 </Button>
               )}
-            </div>
+            </span>
           )}
-        </StatCard>
+        </Fact>
+      </section>
 
-        <StatCard icon={Gauge} label="Coverage">
-          <p className={cn('text-2xl font-semibold tabular-nums', coverageColor)}>
-            {coverage === null ? '—' : `${coverage}%`}
-          </p>
-          <p className="text-muted-foreground mt-0.5 text-xs">
-            {coverage === null
-              ? event.isHost
-                ? 'Set a guest count'
-                : 'No guest count yet'
-              : shortBy > 0
-                ? `${shortBy} serving${shortBy === 1 ? '' : 's'} short`
-                : "Everyone's covered"}
-          </p>
-        </StatCard>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Category Breakdown</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col">
-            {CATEGORIES.map((category) => {
-              const items = dishes.filter((d) => d.category === category)
-              const servings = items.reduce((sum, d) => sum + d.servings, 0)
-              const share = totalServings > 0 ? (servings / totalServings) * 100 : 0
-              return (
-                <div
-                  key={category}
-                  className={cn(
-                    'border-b py-2.5 last:border-b-0 last:pb-0 first:pt-0',
-                    items.length === 0 && 'opacity-45',
-                  )}
-                >
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="font-medium">{CATEGORY_PLURAL_LABELS[category]}</span>
-                    <span className="text-muted-foreground tabular-nums">
-                      {items.length} {items.length === 1 ? 'item' : 'items'} · {servings}{' '}
-                      {servings === 1 ? 'serving' : 'servings'}
-                    </span>
-                  </div>
-                  <div className="bg-muted mt-1.5 h-1.5 overflow-hidden rounded-full">
-                    <div
-                      className="bg-primary h-full rounded-full transition-all"
-                      style={{ width: `${share}%` }}
-                    />
-                  </div>
+      <section>
+        <h2 className="font-display text-2xl">What&apos;s on the menu</h2>
+        <div className="mt-3 flex flex-col gap-4">
+          {CATEGORIES.map((category) => {
+            const items = dishes.filter((d) => d.category === category)
+            const servings = items.reduce((sum, d) => sum + d.servings, 0)
+            const share = totalServings > 0 ? (servings / totalServings) * 100 : 0
+            return (
+              <div key={category}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-semibold">{CATEGORY_PLURAL_LABELS[category]}</span>
+                  <span className="text-muted-foreground text-sm tabular-nums">
+                    {items.length === 0
+                      ? 'Nothing yet'
+                      : `${items.length} ${items.length === 1 ? 'item' : 'items'}, ${servings} ${
+                          servings === 1 ? 'serving' : 'servings'
+                        }`}
+                  </span>
                 </div>
-              )
-            })}
-          </div>
-        </CardContent>
-      </Card>
+                <div className="border-border mt-1.5 h-3 border-b-[1.5px]">
+                  <div
+                    className="text-primary tint-dots h-full transition-[width] duration-300"
+                    style={{ width: `${share}%` }}
+                  />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </section>
     </div>
   )
 }
