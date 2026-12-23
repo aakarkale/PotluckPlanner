@@ -60,6 +60,9 @@ README.md for architecture.
   on demand; guests on `/p/<slug>` must never download it (tested). Everything
   there needs a still version for `prefers-reduced-motion`. App screens get
   small, quick transitions and nothing more.
+- The occasions accordion (`landing/occasions.tsx`) plays without hovering, on
+  purpose: pictures take turns when side by side, and open with the scroll when
+  stacked. Keep its pause button; anything that moves by itself needs one.
 - Live updates are polling by design (1.5 s on the event page, 5 s on the
   dashboard) — don't introduce websockets or Supabase Realtime without being
   asked.

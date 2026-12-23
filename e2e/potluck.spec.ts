@@ -126,6 +126,53 @@ test.describe('landing page', () => {
     await expect(page.getByRole('img', { name: /Pulled pork tacos/ })).toBeVisible()
   })
 
+  test('occasions take turns without being touched', async ({ page }) => {
+    // The mouse is parked where the pictures will be: resting there while the
+    // page scrolls must not count as choosing one.
+    await page.mouse.move(640, 400)
+    await page.goto('/')
+    const occasion = (name: string) => page.getByRole('button', { name })
+    await expect(occasion('Curry night')).toHaveAttribute('aria-expanded', 'true')
+    await page.evaluate(`document.evaluate("//h2[starts-with(., 'Whatever')]", document).iterateNext().scrollIntoView()`)
+    await expect(occasion('Cookout')).toHaveAttribute('aria-expanded', 'true')
+    await expect(occasion('Taco night')).toHaveAttribute('aria-expanded', 'true')
+
+    // Anything that moves by itself can be stopped.
+    await page.getByRole('button', { name: 'Pause the pictures' }).click()
+    const stoppedAt = await page.locator('button[aria-expanded="true"]').textContent()
+    await page.waitForTimeout(3500)
+    await expect(page.locator('button[aria-expanded="true"]')).toHaveText(stoppedAt!)
+  })
+
+  test('on a phone, occasions open in order with the scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    // Let the scene above finish arriving, so its height is settled.
+    await expect(page.getByTestId('table-scene')).toBeVisible()
+    const seen = (await page.evaluate(`(async () => {
+      const list = [...document.querySelectorAll('button[aria-expanded]')].at(0).closest('ul')
+      const name = () => list.querySelector('[aria-expanded=true]').textContent
+      const start = list.getBoundingClientRect().top + scrollY - innerHeight
+      const seen = []
+      for (let y = start; y < start + list.offsetHeight + innerHeight; y += 24) {
+        scrollTo({ top: y, behavior: 'instant' })
+        await new Promise((done) => setTimeout(done, 24))
+        if (seen.at(-1) !== name()) seen.push(name())
+      }
+      return seen
+    })()`)) as string[]
+    // Each once, in order: no skipping, and no flickering back.
+    expect(seen).toEqual([
+      'Curry night',
+      'Cookout',
+      'Taco night',
+      'Brunch',
+      'Friendsgiving',
+      'Cookie swap',
+    ])
+    await expect(page.getByRole('button', { name: 'Pause the pictures' })).toHaveCount(0)
+  })
+
   test('explains itself when its files are gone', async ({ page }) => {
     await page.route('**/assets/landing-*.js', (route) => route.abort())
     await page.goto('/')
