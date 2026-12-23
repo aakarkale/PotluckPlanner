@@ -1,5 +1,8 @@
+import { Pause, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PhotoPrint } from '@/components/photo-print'
+import { Button } from '@/components/ui/button'
+import { useMedia } from '@/hooks/use-media'
 import { cn } from '@/lib/utils'
 import brunch from '@/assets/photos/brunch.webp'
 import curry from '@/assets/photos/curry.webp'
@@ -47,11 +50,36 @@ const OCCASIONS = [
   },
 ]
 
-/** Closed, a photo is ink dots. Open, it is the photograph itself. */
+/** How long each picture stays open when they take turns. */
+const TURN = 3000
+/** How long the turns wait after someone picks a picture themselves. */
+const PATIENCE = 5000
+
+/**
+ * Closed, a photo is ink dots. Open, it is the photograph itself.
+ *
+ * Nobody has to touch it. Side by side, the pictures take turns while they are
+ * on screen; stacked on a phone, they open one after another with the scroll.
+ */
 export function Occasions() {
   const [open, setOpen] = useState(0)
   const section = useRef<HTMLElement>(null)
+  const list = useRef<HTMLUListElement>(null)
   const [near, setNear] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const [paused, setPaused] = useState(false)
+
+  const sideBySide = useMedia('(min-width: 64rem)') // Tailwind's `lg`
+  const calm = useMedia('(prefers-reduced-motion: reduce)')
+  const takesTurns = sideBySide && !calm
+  const followsScroll = !sideBySide && !calm
+
+  const pickedAt = useRef(-Infinity)
+  const mouse = useRef<string>(undefined)
+  const pick = (i: number) => {
+    pickedAt.current = performance.now()
+    setOpen(i)
+  }
 
   // Six photos is a lot to send someone who never scrolls this far.
   useEffect(() => {
@@ -68,18 +96,85 @@ export function Occasions() {
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    if (!list.current) return
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+      threshold: 0.4,
+    })
+    observer.observe(list.current)
+    return () => observer.disconnect()
+  }, [])
+
+  // Restarts with every picture, so each one gets its full turn.
+  useEffect(() => {
+    if (!takesTurns || !visible || paused) return
+    const timer = setInterval(() => {
+      if (performance.now() - pickedAt.current < PATIENCE) return
+      if (list.current?.querySelector(':focus-visible')) return
+      setOpen((i) => (i + 1) % OCCASIONS.length)
+    }, TURN)
+    return () => clearInterval(timer)
+  }, [takesTurns, visible, paused, open])
+
+  // Goes by progress through the whole list, whose height stays the same. The
+  // panels themselves move as they open, so following those would flicker.
+  useEffect(() => {
+    if (!followsScroll) return
+    let reached = -1
+    const follow = () => {
+      if (!list.current) return
+      const { top, height } = list.current.getBoundingClientRect()
+      const at = ((window.innerHeight * 0.45 - top) / height) * OCCASIONS.length
+      // A little slack, so resting on a boundary does not flip back and forth.
+      if (at > reached - 0.1 && at < reached + 1.1) return
+      const next = Math.min(OCCASIONS.length - 1, Math.max(0, Math.floor(at)))
+      if (next === reached) return
+      reached = next
+      setOpen(next)
+    }
+    follow()
+    window.addEventListener('scroll', follow, { passive: true })
+    return () => window.removeEventListener('scroll', follow)
+  }, [followsScroll])
+
   return (
-    <section ref={section} className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-      <h2 className="font-display text-5xl leading-none text-balance sm:text-7xl">
-        Whatever the table’s for
-      </h2>
-      <ul className="mt-10 flex flex-col gap-3 lg:flex-row">
+    <section
+      ref={section}
+      // Panels above the fold change height mid-scroll; the browser must not
+      // answer that by moving the page.
+      className="mx-auto max-w-6xl px-4 py-16 [overflow-anchor:none] sm:px-6 sm:py-24"
+    >
+      <div className="flex items-end justify-between gap-4">
+        <h2 className="font-display text-5xl leading-none text-balance sm:text-7xl">
+          Whatever the table’s for
+        </h2>
+        {takesTurns && (
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={paused ? 'Play the pictures' : 'Pause the pictures'}
+            onClick={() => setPaused(!paused)}
+          >
+            {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
+          </Button>
+        )}
+      </div>
+      {/* Side by side, room is kept for a two-line caption so the page below
+          does not move with every turn. */}
+      <ul ref={list} className="mt-10 flex flex-col gap-3 lg:min-h-[32rem] lg:flex-row">
         {OCCASIONS.map((occasion, i) => {
           const isOpen = i === open
           return (
             <li
               key={occasion.name}
-              onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(i)}
+              // A mouse resting here while the page scrolls is not choosing
+              // anything, so only real movement counts.
+              onPointerMove={(e) => {
+                if (e.pointerType !== 'mouse' || !sideBySide) return
+                const spot = `${e.clientX},${e.clientY}`
+                if (mouse.current && mouse.current !== spot) pick(i)
+                mouse.current = spot
+              }}
               className={cn(
                 'group relative min-w-0 transition-[flex-grow] duration-500 ease-out lg:basis-0',
                 isOpen ? 'lg:grow-[5]' : 'lg:grow',
@@ -105,7 +200,7 @@ export function Occasions() {
                       />
                       <div
                         className={cn(
-                          'absolute inset-0 transition-opacity duration-500',
+                          'bg-secondary absolute inset-0 transition-opacity duration-500',
                           isOpen ? 'opacity-0' : 'opacity-100',
                         )}
                       >
@@ -115,11 +210,11 @@ export function Occasions() {
                   )}
                 </div>
               </div>
-              <h3 className="mt-2">
+              <h3 className="mt-2 flex min-h-8 items-center whitespace-nowrap">
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  onClick={() => setOpen(i)}
+                  onClick={() => pick(i)}
                   className={cn(
                     'cursor-pointer text-left leading-tight outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-[3px] focus-visible:after:ring-current',
                     isOpen ? 'font-display text-2xl' : 'text-lg font-bold lg:text-sm xl:text-[0.9375rem]',
@@ -128,11 +223,18 @@ export function Occasions() {
                   {occasion.name}
                 </button>
               </h3>
-              {isOpen && (
-                <p className="animate-in fade-in mt-1 text-lg leading-snug text-pretty duration-500 lg:w-[30rem] lg:max-w-full">
-                  {occasion.text}
-                </p>
-              )}
+              <div
+                className={cn(
+                  'grid transition-[grid-template-rows,opacity,visibility] duration-500 ease-out',
+                  isOpen ? 'visible grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0',
+                )}
+              >
+                <div className="min-w-0 overflow-hidden">
+                  <p className="pt-1 text-lg leading-snug text-pretty lg:w-[28rem]">
+                    {occasion.text}
+                  </p>
+                </div>
+              </div>
             </li>
           )
         })}
