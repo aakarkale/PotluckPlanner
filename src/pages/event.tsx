@@ -1,6 +1,5 @@
 import {
   CalendarDays,
-  CookingPot,
   LayoutDashboard,
   Link2,
   Loader2,
@@ -11,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useState } from 'react'
+import { EmptyState } from '@/components/empty-state'
 import { EventFormDialog } from '@/components/event-form-dialog'
 import { Header } from '@/components/header'
 import { HeaderBackdrop } from '@/components/header-backdrop'
@@ -27,7 +27,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/hooks/use-auth'
 import {
@@ -44,25 +43,21 @@ import type { PotluckEvent } from '@/lib/types'
 
 function EventNotFound() {
   return (
-    <main className="mx-auto max-w-2xl px-4 pt-10 pb-12">
-      <Card>
-        <CardContent className="text-muted-foreground flex flex-col items-center gap-3 py-12 text-center">
-          <CookingPot className="size-10 opacity-50" />
-          <div>
-            <p className="text-foreground font-medium">This potluck doesn&apos;t exist</p>
-            <p className="mt-1 text-sm">
-              The link may have been rotated by the host, or the potluck was deleted. Ask the
-              host for a fresh link.
-            </p>
-          </div>
-          <Button asChild variant="outline">
-            <Link to="/">Go to the home page</Link>
-          </Button>
-        </CardContent>
-      </Card>
+    <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
+      <EmptyState
+        title="This potluck doesn't exist"
+        text="The link may have been rotated by the host, or the potluck was deleted. Ask the host for a fresh link."
+      >
+        <Button asChild variant="outline">
+          <Link to="/">Go to the home page</Link>
+        </Button>
+      </EmptyState>
     </main>
   )
 }
+
+/** Icon buttons that sit on the solid ink of the cover's title plate. */
+const ON_INK = 'size-10 hover:bg-primary-foreground/15 hover:text-primary-foreground'
 
 function HostControls({ event }: { event: PotluckEvent }) {
   const [editOpen, setEditOpen] = useState(false)
@@ -74,11 +69,11 @@ function HostControls({ event }: { event: PotluckEvent }) {
   const deleteEvent = useDeleteEvent(() => navigate('/dashboard'))
 
   return (
-    <div className="flex shrink-0 gap-0.5">
+    <div className="-ml-2.5 flex shrink-0 sm:-mt-1 sm:-mr-2 sm:ml-0">
       <Button
         variant="ghost"
         size="icon"
-        className="size-8"
+        className={ON_INK}
         aria-label="Edit potluck details"
         onClick={() => setEditOpen(true)}
       >
@@ -87,7 +82,7 @@ function HostControls({ event }: { event: PotluckEvent }) {
       <Button
         variant="ghost"
         size="icon"
-        className="size-8"
+        className={ON_INK}
         aria-label="Rotate share link"
         onClick={() => setRotateOpen(true)}
       >
@@ -96,7 +91,7 @@ function HostControls({ event }: { event: PotluckEvent }) {
       <Button
         variant="ghost"
         size="icon"
-        className="text-destructive hover:text-destructive size-8"
+        className={ON_INK}
         aria-label="Delete potluck"
         onClick={() => setDeleteOpen(true)}
       >
@@ -170,8 +165,8 @@ export default function EventPage({ slug }: { slug: string }) {
     <div className="min-h-dvh">
       <Header brandTo={user ? '/dashboard' : '/'}>
         {query.data?.event.isHost && (
-          <span className="border-unclaimed-border bg-unclaimed text-unclaimed-foreground flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium">
-            <ShieldCheck className="size-3.5" />
+          <span className="mr-1 flex items-center gap-1 text-sm font-semibold">
+            <ShieldCheck className="size-4" />
             Host
           </span>
         )}
@@ -199,49 +194,50 @@ export default function EventPage({ slug }: { slug: string }) {
       ) : notFound ? (
         <EventNotFound />
       ) : query.isError ? (
-        <main className="mx-auto max-w-2xl px-4 pt-4 pb-12">
-          <Card>
-            <CardContent className="text-muted-foreground py-8 text-center text-sm">
-              <p className="text-foreground mb-1 font-medium">Couldn&apos;t reach the potluck</p>
-              <p>Check your connection — retrying automatically.</p>
-            </CardContent>
-          </Card>
+        <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
+          <EmptyState
+            title="Couldn't reach the potluck"
+            text="Check your connection. We're retrying automatically."
+          />
         </main>
       ) : (
         <main className="mx-auto max-w-2xl px-4 pt-4 pb-12">
-          <Card className="relative mb-4 gap-2 overflow-hidden py-4">
+          {/* The cookbook cover: a printed picture over a solid title plate. */}
+          <div className="border-primary mb-5 overflow-hidden rounded-2xl border-2">
             <HeaderBackdrop name={query.data.event.name} />
-            <div className="relative flex items-start justify-between gap-2 px-4">
+            <div className="bg-primary text-primary-foreground flex flex-col gap-x-2 gap-y-2 px-4 pt-4 pb-4 sm:flex-row sm:items-start sm:justify-between sm:px-5 sm:pb-5">
               <div className="min-w-0">
-                <h1 className="text-lg leading-tight font-semibold tracking-tight">
+                <h1 className="font-display text-3xl leading-[1.08] text-balance break-words sm:text-4xl">
                   {query.data.event.name}
                 </h1>
-                <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  {query.data.event.date && (
-                    <span className="flex items-center gap-1">
-                      <CalendarDays className="size-3.5" />
-                      {formatEventDate(query.data.event.date)}
-                    </span>
-                  )}
-                  {query.data.event.location && (
-                    <span className="flex min-w-0 items-center gap-1">
-                      <MapPin className="size-3.5 shrink-0" />
-                      <span className="truncate">{query.data.event.location}</span>
-                    </span>
-                  )}
-                </div>
+                {(query.data.event.date || query.data.event.location) && (
+                  <div className="mt-2.5 flex flex-col gap-1 text-[0.9375rem] font-medium">
+                    {query.data.event.date && (
+                      <span className="flex items-center gap-2">
+                        <CalendarDays className="size-4 shrink-0" />
+                        {formatEventDate(query.data.event.date)}
+                      </span>
+                    )}
+                    {query.data.event.location && (
+                      <span className="flex min-w-0 items-start gap-2">
+                        <MapPin className="mt-0.5 size-4 shrink-0" />
+                        <span className="min-w-0 break-words">{query.data.event.location}</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+                {query.data.event.description && (
+                  <p className="mt-3 max-w-prose text-[0.9375rem] leading-relaxed text-pretty break-words">
+                    {query.data.event.description}
+                  </p>
+                )}
               </div>
               {query.data.event.isHost && <HostControls event={query.data.event} />}
             </div>
-            {query.data.event.description && (
-              <p className="text-muted-foreground relative px-4 text-sm">
-                {query.data.event.description}
-              </p>
-            )}
-          </Card>
+          </div>
 
           <Tabs defaultValue="tracker">
-            <TabsList className="mb-2 w-full">
+            <TabsList className="mb-3 w-full">
               <TabsTrigger value="tracker">Tracker</TabsTrigger>
               <TabsTrigger value="overview">Overview</TabsTrigger>
             </TabsList>

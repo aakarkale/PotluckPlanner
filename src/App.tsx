@@ -1,16 +1,36 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { CookingPot } from 'lucide-react'
 import { ThemeProvider } from 'next-themes'
-import { useEffect } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect } from 'react'
+import { EmptyState } from '@/components/empty-state'
 import { Header } from '@/components/header'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Toaster } from '@/components/ui/sonner'
 import AuthPage from '@/pages/auth'
 import DashboardPage from '@/pages/dashboard'
 import EventPage from '@/pages/event'
-import LandingPage from '@/pages/landing'
 import { Link, useRoute } from '@/lib/router'
+
+// The marketing page is its own download, so a guest opening a share link never
+// pays for it (or for the animation libraries it pulls in).
+//
+// A tab left open across a deploy asks for a file that no longer exists. One
+// reload picks up the new version; if that fails too, say so rather than
+// leaving the page blank.
+const RELOADED = 'potluck-reloaded'
+const LandingPage = lazy(() =>
+  import('@/pages/landing/landing').then(
+    (page) => {
+      sessionStorage.removeItem(RELOADED)
+      return page
+    },
+    () => {
+      if (sessionStorage.getItem(RELOADED)) return { default: LandingUnavailable }
+      sessionStorage.setItem(RELOADED, '1')
+      window.location.reload()
+      return new Promise<never>(() => {})
+    },
+  ),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,7 +48,11 @@ function Router() {
 
   switch (route.page) {
     case 'landing':
-      return <LandingPage />
+      return (
+        <Suspense fallback={<div className="min-h-dvh" />}>
+          <LandingPage />
+        </Suspense>
+      )
     case 'signin':
       return <AuthPage key="signin" mode="signin" />
     case 'signup':
@@ -42,27 +66,40 @@ function Router() {
   }
 }
 
-function NotFoundPage() {
+function Message(props: { title: string; text: string; children: ReactNode }) {
   return (
     <div className="min-h-dvh">
       <Header />
-      <main className="mx-auto max-w-2xl px-4 pt-10 pb-12">
-        <Card>
-          <CardContent className="text-muted-foreground flex flex-col items-center gap-3 py-12 text-center">
-            <CookingPot className="size-10 opacity-50" />
-            <div>
-              <p className="text-foreground font-medium">Nothing at this address</p>
-              <p className="mt-1 text-sm">
-                Check the link you were sent — potluck links look like /p/abc123.
-              </p>
-            </div>
-            <Button asChild variant="outline">
-              <Link to="/">Go to the home page</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
+        <EmptyState {...props} />
       </main>
     </div>
+  )
+}
+
+function NotFoundPage() {
+  return (
+    <Message
+      title="Nothing at this address"
+      text="Check the link you were sent. Potluck links look like /p/abc123."
+    >
+      <Button asChild variant="outline">
+        <Link to="/">Go to the home page</Link>
+      </Button>
+    </Message>
+  )
+}
+
+function LandingUnavailable() {
+  return (
+    <Message
+      title="This page didn't load"
+      text="Check your connection and try again. Your potlucks are safe."
+    >
+      <Button variant="outline" onClick={() => window.location.reload()}>
+        Try again
+      </Button>
+    </Message>
   )
 }
 

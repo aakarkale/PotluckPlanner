@@ -20,20 +20,17 @@ let host: Page
 let guest: Page
 let shareUrl: string
 
-/** The app calls two keyless third-party APIs — a geocoder for address
- *  suggestions and an image search for header artwork. Every test stubs both
- *  so the suite stays hermetic; the defaults return nothing. */
+/** The app calls one keyless third-party API, a geocoder for address
+ *  suggestions. It is stubbed so the suite stays hermetic; the default returns
+ *  nothing. */
 const GEOCODER = '**/photon.komoot.io/**'
-const IMAGE_API = '**/api.openverse.org/**'
 const noSuggestions = { features: [] as unknown[], type: 'FeatureCollection' }
-const noImages = { results: [] as unknown[] }
 
 test.beforeAll(async ({ browser }) => {
   hostContext = await browser.newContext()
   guestContext = await browser.newContext()
   for (const context of [hostContext, guestContext]) {
     await context.route(GEOCODER, (route) => route.fulfill({ json: noSuggestions }))
-    await context.route(IMAGE_API, (route) => route.fulfill({ json: noImages }))
   }
   host = await hostContext.newPage()
   guest = await guestContext.newPage()
@@ -62,15 +59,79 @@ async function addDish(
   await expect(page.getByRole('dialog')).toBeHidden()
 }
 
-test('landing page pitches the product and routes to signup', async ({ page }) => {
-  await page.goto('/')
-  await expect(
-    page.getByRole('heading', { name: /Plan the whole table with one link/ }),
-  ).toBeVisible()
-  await expect(page.getByText('Guests skip the signup')).toBeVisible()
-  await page.getByRole('link', { name: /Host a potluck/ }).click()
-  await expect(page).toHaveURL('/signup')
-  await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible()
+test.describe('landing page', () => {
+  test('pitches the product and routes to signup', async ({ page }) => {
+    await page.goto('/')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Who’s bringing the potato salad?' }),
+    ).toBeVisible()
+    await page.getByRole('link', { name: 'Host a potluck' }).click()
+    await expect(page).toHaveURL('/signup')
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible()
+  })
+
+  test('scrolling lays the table', async ({ page }) => {
+    await page.goto('/')
+    const scene = page.getByTestId('table-scene')
+    await expect(scene).toBeVisible()
+    await expect(scene.getByRole('heading', { name: 'Everybody brings something.' })).toBeHidden()
+    await page.evaluate(`{
+      const scene = document.querySelector('[data-testid=table-scene]')
+      window.scrollTo(0, scene.offsetTop + scene.offsetHeight - innerHeight)
+    }`)
+    await expect(scene.getByRole('heading', { name: 'Everybody brings something.' })).toBeVisible()
+    await expect(scene.getByText('Samosas')).toBeVisible()
+    await expect(scene.getByText('Up for grabs')).toBeVisible()
+    // The closing words sit between the rows of dishes, not on top of one.
+    await expect(async () => {
+      const words = await scene.getByText('And the gap is easy to see.').boundingBox()
+      const rowAbove = await scene.getByText('Mac & cheese').boundingBox()
+      const rowBelow = await scene.getByText('Jalebi').boundingBox()
+      const dish = await scene.locator('span.border-dashed').boundingBox()
+      expect(words!.y).toBeGreaterThan(rowAbove!.y)
+      expect(words!.y + words!.height).toBeLessThan(rowBelow!.y - dish!.height)
+    }).toPass({ timeout: 5000 })
+    // The pitch has made way, and is out of the tab order with it.
+    await expect(scene.getByRole('link', { name: 'Host a potluck' })).toBeHidden()
+  })
+
+  test('tells the same story without motion when asked to', async ({ page }) => {
+    const scripts: string[] = []
+    page.on('request', (r) => r.resourceType() === 'script' && scripts.push(r.url()))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Everybody brings something.' })).toBeVisible()
+    await expect(page.getByTestId('table-scene')).toHaveCount(0)
+    expect(scripts.filter((url) => /\/scene-/.test(url))).toEqual([])
+  })
+
+  test('the demo is claimable and counts servings', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByText('4 servings short.')).toBeVisible()
+    await page.getByRole('button', { name: 'Claim', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Claim', exact: true })).toHaveCount(0)
+    await page.getByLabel('Guests coming').fill('28')
+    await expect(page.getByText('Everyone’s covered.')).toBeVisible()
+  })
+
+  test('occasions open one at a time', async ({ page }) => {
+    await page.goto('/')
+    const curry = page.getByRole('button', { name: 'Curry night' })
+    const tacos = page.getByRole('button', { name: 'Taco night' })
+    await expect(curry).toHaveAttribute('aria-expanded', 'true')
+    await tacos.focus()
+    await page.keyboard.press('Enter')
+    await expect(tacos).toHaveAttribute('aria-expanded', 'true')
+    await expect(curry).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('img', { name: /Pulled pork tacos/ })).toBeVisible()
+  })
+
+  test('explains itself when its files are gone', async ({ page }) => {
+    await page.route('**/assets/landing-*.js', (route) => route.abort())
+    await page.goto('/')
+    await expect(page.getByText("This page didn't load")).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  })
 })
 
 test('visiting the dashboard signed out redirects to sign in', async ({ page }) => {
@@ -114,9 +175,18 @@ test('host adds dishes; the tracker reflects them', async () => {
 })
 
 test('guest opens the share link with no login wall and no admin controls', async () => {
+  const requests: string[] = []
+  guest.on('request', (r) => requests.push(r.url()))
   await guest.goto(shareUrl)
   await expect(guest.getByRole('heading', { name: 'Friendsgiving 2026' })).toBeVisible()
   await expect(guest.getByTestId('dish-card')).toHaveCount(2)
+  // A guest's phone downloads the event and nothing else: no landing page, no
+  // animation libraries, and no request to anyone but us.
+  await expect(guest.locator('[data-printed="true"]')).toBeVisible()
+  expect(requests.filter((url) => /\/(landing|scene)-/.test(url))).toEqual([])
+  expect(
+    requests.filter((url) => url.startsWith('http') && new URL(url).hostname !== '127.0.0.1'),
+  ).toEqual([])
   // No host affordances for guests:
   await expect(guest.getByText('Host', { exact: true })).toBeHidden()
   await expect(guest.getByLabel('Edit potluck details')).toBeHidden()
@@ -441,53 +511,56 @@ test.describe('address autocomplete', () => {
   })
 })
 
-test.describe('header artwork', () => {
-  // 1x1 transparent GIF — enough to prove the backdrop renders and loads.
-  const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
-
-  test('derives a themed image query from the name and blurs it behind the header', async () => {
-    const queries: string[] = []
-    await host.route(IMAGE_API, (route) => {
-      queries.push(new URL(route.request().url()).searchParams.get('q') ?? '')
-      route.fulfill({ json: { results: [{ thumbnail: PIXEL }] } })
-    })
-
+test.describe('cover pictures', () => {
+  async function createPotluck(name: string) {
     await host.goto('/dashboard')
-    // Earlier tests ran against the "no results" stub, which caches the miss.
-    await host.evaluate(() => localStorage.removeItem('potluck-image-cache'))
     await host.getByRole('button', { name: /New potluck|Create a potluck/ }).first().click()
-    await host.getByLabel('Name').fill('Friendsgiving 2026')
+    await host.getByLabel('Name').fill(name)
     await host.getByRole('button', { name: 'Create potluck' }).click()
     await expect(host).toHaveURL(/\/p\/[a-z0-9]{12}$/)
+    await expect(host.getByRole('heading', { name })).toBeVisible()
+  }
 
-    // The image must actually load and fade in, not merely be requested.
-    const backdrop = host.getByTestId('header-backdrop')
-    await expect(backdrop.locator('img')).toHaveClass(/opacity-40/)
-    // "Friendsgiving" maps to a curated query; the raw event name never leaves.
-    expect(queries).toEqual(['thanksgiving dinner table'])
-    // Purely decorative: hidden from the accessibility tree.
-    await expect(backdrop).toHaveAttribute('aria-hidden', 'true')
-    await expect(host.getByRole('heading', { name: 'Friendsgiving 2026' })).toBeVisible()
-
-    // The whole point of caching: the 1.5s event poll must not re-request it.
-    await host.waitForTimeout(5000)
-    expect(queries).toHaveLength(1)
-
-    await host.unroute(IMAGE_API)
-  })
-
-  test('header renders plain when the image service has nothing', async () => {
-    // Drop the cached hit from the previous test, then fall back to the
-    // context-level stub, which returns no results.
-    await host.evaluate(() => localStorage.removeItem('potluck-image-cache'))
-    await host.reload()
-    await expect(host.getByRole('heading', { name: 'Friendsgiving 2026' })).toBeVisible()
-    // Not merely hidden — never rendered at all.
-    await expect(host.getByTestId('header-backdrop')).toHaveCount(0)
-
+  async function deletePotluck() {
     await host.getByLabel('Delete potluck').click()
     await host.getByRole('alertdialog').getByRole('button', { name: 'Delete potluck' }).click()
     await expect(host).toHaveURL('/dashboard')
+  }
+
+  test('an event is printed with a photo that suits its name', async () => {
+    await createPotluck('Taco Tuesday')
+    const cover = host.getByTestId('header-backdrop')
+    await expect(cover).toHaveAttribute('data-photo', 'tacos')
+    // Printed, not merely requested.
+    await expect(cover.locator('canvas')).toHaveAttribute('data-printed', 'true')
+    // Purely decorative: hidden from the accessibility tree.
+    await expect(cover).toHaveAttribute('aria-hidden', 'true')
+
+    // Renaming the potluck reprints the cover.
+    await host.getByLabel('Edit potluck details').click()
+    await host.getByLabel('Name').fill('Pizza Friday')
+    await host.getByRole('button', { name: 'Save changes' }).click()
+    await expect(cover).toHaveAttribute('data-photo', 'pizza')
+    await deletePotluck()
+  })
+
+  test('Diwali gets samosas, jalebi and gulab jamun', async () => {
+    await createPotluck('Diwali at the Mehtas')
+    const cover = host.getByTestId('header-backdrop')
+    for (const dish of ['samosas', 'jalebi', 'gulab-jamun']) {
+      await expect(cover.locator(`[data-dish="${dish}"]`)).toBeVisible()
+    }
+
+    // Dishes are drawn from their own names too, not just their category.
+    await addDish(host, { name: 'Chicken biryani', category: 'Main', servings: 10 })
+    await addDish(host, { name: 'Garlic naan', category: 'Side', servings: 10 })
+    await expect(
+      host.getByTestId('dish-card').filter({ hasText: 'Chicken biryani' }).locator('[data-dish]'),
+    ).toHaveAttribute('data-dish', 'biryani')
+    await expect(
+      host.getByTestId('dish-card').filter({ hasText: 'Garlic naan' }).locator('[data-dish]'),
+    ).toHaveAttribute('data-dish', 'naan')
+    await deletePotluck()
   })
 })
 

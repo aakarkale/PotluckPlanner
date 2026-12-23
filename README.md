@@ -61,40 +61,43 @@ ids. Convenience-grade, not adversary-safe — by design.
   unclaimed dish (race-safe: first write wins).
 - Abuse fuses: 25 events per account, 200 dishes per event.
 
-### Third-party niceties (both keyless, both optional)
+### Address suggestions (keyless, optional)
 
-Two small conveniences call public APIs straight from the browser. Neither
-needs an API key or a billing account — that is why these providers were
-picked over Google Places / Unsplash — and **both fail silently**, so if
-either is slow, rate-limited, or blocked, the app behaves exactly as it did
-before the feature existed.
+The Location field suggests addresses from [Photon](https://photon.komoot.io)
+(OpenStreetMap), called straight from the browser with no API key. It receives
+what the host types in that field and nothing else. If it is slow, rate-limited
+or blocked, the field is simply a plain text field.
 
-| Feature | Provider | What is sent | Fallback |
-| --- | --- | --- | --- |
-| Address autocomplete in the potluck form | [Photon](https://photon.komoot.io) (OpenStreetMap) | what the host types in Location | plain free-text field |
-| Blurred header artwork on the event page | [Openverse](https://openverse.org) | a search term derived from the potluck's name | header renders plain |
-
-Notes:
-
-- Suggestions are a convenience layer only. The Location field stays a plain
-  text input, so "Dana's backyard, past the gate" works fine, and picked
-  addresses are clamped to the 120 chars the database accepts.
-- Artwork is restricted to `license=cc0,pdm` (public domain / CC0, so no
-  attribution is owed for a decorative background) with Openverse's
-  `mature=false` safe-search, and is blurred under a scrim so it reads as a
-  wash of colour, not a photo.
-- **Only a fixed vocabulary is ever sent.** Known occasions ("Friendsgiving",
-  "BBQ", "Diwali") map to a curated query and anything else falls back to a
-  generic one — the host's own words never leave the app, because every
-  *guest's* browser runs this lookup and a potluck name can be personal.
-- Artwork lookups are cached in `localStorage` (a week for hits, an hour for
-  misses, so an outage doesn't blank the header for days) and keyed by the
-  derived query, so the event page's 1.5 s poll never re-requests them.
-  Address lookups are not cached — they are debounced per keystroke and only
-  run while the host is typing.
+- "Dana's backyard, past the gate" works fine, and picked addresses are clamped
+  to the 120 chars the database accepts.
+- Lookups are debounced per keystroke and only run while the host is typing.
 - Swapping providers means reimplementing `searchAddresses` in
-  `src/lib/geocode.ts` or `fetchEventImage` in `src/lib/event-image.ts` —
-  nothing else touches them.
+  `src/lib/geocode.ts`; nothing else touches it.
+
+## Design
+
+A cookbook printed in two inks. **Blue** is the working ink: text, buttons,
+anything settled. **Tomato** always means "still needed": an unclaimed dish,
+missing servings, a destructive action. Nothing else gets a colour. The dark
+theme is the same book on blue paper.
+
+- **Pictures** go through a tiny press in `src/print/`: artwork is separated
+  into a blue plate and a tomato plate, then each is screened into dots at its
+  own angle, like real two-colour printing.
+- **Dishes** are drawn in code, fifteen of them, seven Indian. A dish card
+  picks its drawing from the dish's name, then its category.
+- **Event covers** are chosen from the potluck's name: a halftone print of a
+  matching photo, or drawn dishes when there is no photo that fits (Diwali gets
+  samosas, jalebi and gulab jamun). Everything ships with the app, so a guest's
+  phone contacts nobody else.
+- **Photos** are real photographs from FoodiesFeed, credited in
+  [`src/assets/photos/CREDITS.md`](src/assets/photos/CREDITS.md).
+- **The landing page** has one big scroll scene: loose ink gathers into one
+  dish, then a full table (WebGL2, driven by GSAP and Lenis). It is a separate
+  download that guests never pay for, and there is a still version for people
+  who prefer reduced motion or whose browser lacks WebGL2.
+- **Type** is Caprasimo and Figtree, self-hosted under the SIL Open Font
+  License (`src/assets/fonts/`).
 
 ## Routes
 
@@ -138,8 +141,9 @@ philosophy as the 40-line RPC client. `vercel.json` rewrites all paths to
 - RPC client: `src/lib/rpc.ts` (tiny fetch wrapper — no SDK), `src/lib/api.ts`
 - Router: `src/lib/router.tsx`; identity/session: `src/lib/identity.ts`
 - Auth hooks: `src/hooks/use-auth.ts`; data hooks: `src/hooks/use-potluck.ts`
-- Pages: `src/pages/landing.tsx`, `auth.tsx`, `dashboard.tsx`, `event.tsx`
+- Pages: `src/pages/landing/`, `auth.tsx`, `dashboard.tsx`, `event.tsx`
 - Event views: `src/components/tracker-view.tsx`, `overview-view.tsx`
 - Address autocomplete: `src/lib/geocode.ts`, `src/components/address-input.tsx`
-- Header artwork: `src/lib/event-image.ts`, `src/components/header-backdrop.tsx`
+- Event covers: `src/print/covers.ts`, `src/components/header-backdrop.tsx`
+- Printing: `src/print/` (halftone, drawn dishes, ink colours)
 - Theme tokens (light + dark): `src/index.css`
