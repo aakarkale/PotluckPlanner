@@ -1,26 +1,9 @@
 import { useTheme } from 'next-themes'
 import { useEffect, useRef, useState } from 'react'
-import { separate } from '@/print/halftone'
+import { evenExposure, separate } from '@/print/halftone'
 import { impression } from '@/print/impression'
 import type { Paper } from '@/print/inks'
 import { cn } from '@/lib/utils'
-
-/** Brings a photo to an even exposure before printing. A moody, dark shot would
- *  otherwise come out solid blue on white paper and blank on blue paper. */
-function expose(ctx: CanvasRenderingContext2D, width: number, height: number) {
-  const image = ctx.getImageData(0, 0, width, height)
-  const { data } = image
-  let total = 0
-  for (let i = 0; i < data.length; i += 4) {
-    total += 0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]
-  }
-  const mean = total / (data.length / 4) / 255
-  if (mean <= 0 || mean >= 1) return
-  const gamma = Math.min(1.1, Math.max(0.4, Math.log(0.54) / Math.log(mean)))
-  const curve = Uint8ClampedArray.from({ length: 256 }, (_, v) => 255 * (v / 255) ** gamma)
-  for (let i = 0; i < data.length; i++) if (i % 4 !== 3) data[i] = curve[data[i]]
-  ctx.putImageData(image, 0, 0)
-}
 
 interface PhotoPrintProps {
   /** Same-origin image. The press has to read its pixels. */
@@ -57,7 +40,9 @@ export function PhotoPrint({ src, pitch = 4, className }: PhotoPrintProps) {
           const dh = photo.naturalHeight * scale
           ctx.imageSmoothingQuality = 'high'
           ctx.drawImage(photo, (w - dw) / 2, (h - dh) / 2, dw, dh)
-          expose(ctx, w, h)
+          const image = ctx.getImageData(0, 0, w, h)
+          evenExposure(image.data)
+          ctx.putImageData(image, 0, 0)
         },
         width,
         height,

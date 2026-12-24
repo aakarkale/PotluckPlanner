@@ -3,12 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Create a potluck, share one link, and watch the menu organize itself. Guests add and claim dishes without signing up; hosts see live coverage." />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#16226b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/caprasimo-latin-400-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/figtree-latin-wght-normal.woff2" crossorigin />
+    <!-- Apps that preview links get this block filled in per link (previews/page.ts).
+         These are the defaults for any that slip past it. -->
+    <!-- link-preview -->
+    <meta name="description" content="Put the whole potluck menu on one link. Guests claim a dish without signing up, and you see what’s still missing." />
+    <meta property="og:site_name" content="Potluck" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Who’s bringing the potato salad?" />
+    <meta property="og:description" content="Put the whole potluck menu on one link. Guests claim a dish without signing up, and you see what’s still missing." />
+    <meta property="og:image" content="https://potluck-hazel.vercel.app/card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- /link-preview -->
     <title>Potluck — plan the table together</title>
     <script>
       // Apply the persisted theme before first paint to avoid a flash.
