@@ -1,47 +1,8 @@
 /// <reference lib="dom" />
 // A host changes a potluck's details after sharing it. The link must survive,
 // guests must see it, and nothing may be lost along the way.
-import { devices, expect, test, type Page } from '@playwright/test'
-
-interface Event {
-  id: string
-  slug: string
-  name: string
-  date: string | null
-  time: string | null
-  location: string | null
-}
-
-async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  const response = await fetch(`http://127.0.0.1:3002/rest/v1/rpc/potluck_${fn}`, {
-    method: 'POST',
-    headers: { apikey: 'test', authorization: 'Bearer test', 'content-type': 'application/json' },
-    body: JSON.stringify(args),
-  })
-  if (!response.ok) throw new Error(await response.text())
-  return (await response.json()) as T
-}
-
-const signUp = async () =>
-  (
-    await rpc<{ token: string }>('sign_up', {
-      p_email: `manage-${crypto.randomUUID()}@example.com`,
-      p_password: 'super-secret-1',
-      p_name: 'Max',
-    })
-  ).token
-
-const create = (token: string, more: Record<string, unknown> = {}) =>
-  rpc<Event>('create_event', { p_token: token, p_name: 'Christmas Brunch', p_date: '2026-12-26', ...more })
-
-async function openDashboard(page: Page, token: string) {
-  await page.route('**/photon.komoot.io/**', (route) =>
-    route.fulfill({ json: { features: [], type: 'FeatureCollection' } }),
-  )
-  await page.goto('/')
-  await page.evaluate((value) => localStorage.setItem('potluck-session', value), token)
-  await page.goto('/dashboard')
-}
+import { devices, expect, test } from '@playwright/test'
+import { create, type Event, openDashboard, rpc, signUp } from './helpers'
 
 test('a host edits everything from the dashboard; the shared link stays the same', async ({ page, browser }) => {
   const token = await signUp()

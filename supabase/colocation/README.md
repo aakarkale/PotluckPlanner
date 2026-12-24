@@ -11,7 +11,7 @@ Since `0002_platform.sql`, the canonical contract in
 
 | Concern | Where it lives |
 | --- | --- |
-| Tables | `potluck.events`, `potluck.dishes` — private schema, no API access |
+| Tables | `potluck.events`, `potluck.dishes`, `potluck.deleted_events` — private schema, no API access |
 | Accounts + sessions | `potluck_private.users`, `potluck_private.sessions` |
 | RPC functions | `public.potluck_*` (PostgREST only exposes `public`) |
 | Grants | scoped revoke/grant naming each `potluck_*` function |

@@ -25,7 +25,9 @@ There is no application server for the app itself. Every operation — sign up/i
 manage events, add/claim/edit/delete dishes — is a Postgres function defined
 in `supabase/migrations/` (the current contract is `0002_platform.sql`,
 with `potluck_my_events` replaced by `0004_coverage_by_kind.sql` and
-`potluck_create_event` / `potluck_update_event` by `0005_event_time.sql`).
+`potluck_create_event` / `potluck_update_event` by `0005_event_time.sql`;
+`0006_deleted_events.sql` replaces `potluck_delete_event` and adds
+`potluck_deleted_events` / `potluck_restore_event`).
 
 ### Auth model (deliberate, documented)
 
@@ -56,12 +58,23 @@ ids. Convenience-grade, not adversary-safe — by design.
 
 ### Authorization
 
-- Event admin (edit details, guest count, delete, rotate link) requires the
+- Event admin (edit details, guest count, delete, restore, rotate link) requires the
   host's session token; checked in-database against `host_user_id`.
 - A dish can be edited/deleted by the device that created it **or** the
   event's host (admin override). Anyone with the link can claim an
   unclaimed dish (race-safe: first write wins).
 - Abuse fuses: 25 events per account, 200 dishes per event.
+
+### Deleting
+
+Deleting a potluck moves it and its dishes to `potluck.deleted_events` for two
+weeks. Everything else reads `potluck.events`, so the link and the dishes are out
+of reach at once, for guests and by id. Only its host can list or restore it, on
+their dashboard, and restoring brings back the same link, dishes and per-device
+dish ownership.
+
+There is no scheduled job: after two weeks a potluck can no longer be listed or
+restored, and its row is removed the next time any host opens a dashboard.
 
 ### Coverage
 

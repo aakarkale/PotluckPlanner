@@ -1,4 +1,4 @@
-import { CalendarDays, Clock } from 'lucide-react'
+import { CalendarDays, Clock, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AddressInput } from '@/components/address-input'
 import { Button } from '@/components/ui/button'
@@ -39,9 +39,18 @@ interface EventFormDialogProps {
   event?: PotluckEvent
   pending: boolean
   onSubmit: (input: EventInput) => void
+  /** Adds a delete button. It has to ask first: this form does not. */
+  onDelete?: () => void
 }
 
-export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }: EventFormDialogProps) {
+export function EventFormDialog({
+  open,
+  onOpenChange,
+  event,
+  pending,
+  onSubmit,
+  onDelete,
+}: EventFormDialogProps) {
   const [name, setName] = useState('')
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
@@ -171,6 +180,17 @@ export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }
             />
           </div>
           <DialogFooter>
+            {onDelete && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-destructive hover:text-destructive sm:mr-auto sm:-ml-2"
+                onClick={onDelete}
+              >
+                <Trash2 />
+                Delete potluck
+              </Button>
+            )}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

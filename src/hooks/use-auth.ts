@@ -33,6 +33,7 @@ function useSessionStart() {
     setSessionToken(session.token)
     setDisplayName(session.user.name)
     queryClient.setQueryData(['me'], session.user)
+    queryClient.removeQueries({ queryKey: ['event'] })
   }
 }
 
@@ -75,6 +76,8 @@ export function useSignOut(onSuccess: () => void) {
       clearSessionToken()
       queryClient.setQueryData(['me'], null)
       queryClient.removeQueries({ queryKey: ['my-events'] })
+      // Remembered potlucks still say who the host is, controls and all.
+      queryClient.removeQueries({ queryKey: ['event'] })
       toast.success('Signed out')
       onSuccess()
     },

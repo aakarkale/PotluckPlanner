@@ -34,3 +34,12 @@ export function formatEventDate(date: string, time?: string | null): string {
     timeZone: 'UTC',
   }).format(new Date(`${date}T${time || '00:00'}Z`))
 }
+
+/** "Jan 7, 2027": the day a moment falls on, on this device's own clock. */
+export function formatDay(timestamp: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date(timestamp))
+}

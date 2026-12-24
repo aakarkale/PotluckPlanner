@@ -2,6 +2,7 @@ import { getOwnerId, getSessionToken } from './identity'
 import { rpc, RpcError } from './rpc'
 import type {
   Category,
+  DeletedEvent,
   Dish,
   EventData,
   PotluckEvent,
@@ -24,6 +25,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   event_limit_reached: 'You have reached the limit of 25 potlucks per account.',
   date_required: 'Pick a date to go with that time.',
   guest_count_out_of_range: 'Guest count must be between 0 and 9999.',
+  not_restorable: 'That potluck can no longer be restored.',
   slug_generation_failed: 'Could not mint a share link. Please try again.',
   // dishes
   dish_not_found: 'That dish no longer exists.',
@@ -129,8 +131,20 @@ export function setGuestCount(id: string, guestCount: number): Promise<PotluckEv
   })
 }
 
-export function deleteEvent(id: string): Promise<void> {
+/** Keeps it for two weeks; see `deletedEvents` and `restoreEvent`. */
+export async function deleteEvent(id: string): Promise<void> {
+  // A database without migration 0006 deletes for good, and hosts are promised
+  // two weeks. It has no list of deleted potlucks either, so this stops there.
+  await deletedEvents()
   return call<void>('delete_event', { p_event_id: id, p_token: getSessionToken() })
+}
+
+export function deletedEvents(): Promise<DeletedEvent[]> {
+  return call<DeletedEvent[]>('deleted_events', { p_token: getSessionToken() })
+}
+
+export function restoreEvent(id: string): Promise<PotluckEvent> {
+  return call<PotluckEvent>('restore_event', { p_event_id: id, p_token: getSessionToken() })
 }
 
 export function rotateSlug(id: string): Promise<PotluckEvent> {

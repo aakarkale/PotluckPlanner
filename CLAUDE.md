@@ -20,7 +20,8 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
 - The API contract lives in `supabase/migrations/` (current:
   `0002_platform.sql`, with `potluck_my_events` replaced in
   `0004_coverage_by_kind.sql` and `potluck_create_event` /
-  `potluck_update_event` in `0005_event_time.sql`), namespaced so the same SQL works dedicated or
+  `potluck_update_event` in `0005_event_time.sql` and `potluck_delete_event`
+  in `0006_deleted_events.sql`), namespaced so the same SQL works dedicated or
   colocated in a shared Supabase project. When changing it, keep: tables in
   the private `potluck`/`potluck_private` schemas, RLS-enabled, no policies;
   functions `potluck_`-prefixed in `public` with `security definer`,
@@ -90,6 +91,12 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
 - Editing an event never changes its slug; only `potluck_rotate_slug` does. The
   edit form fills itself in when it opens and ignores later polls, so live
   updates cannot wipe what the host is typing.
+- Deleting a potluck moves it, dishes included, to `potluck.deleted_events` for
+  two weeks, so no other function has to check for deleted ones. Rows there are
+  JSON: a new `not null` column on events or dishes must be filled in there too,
+  or restoring fails.
+- Host controls show only when the database says `isHost`. Signing in or out
+  drops every remembered event, so they cannot flash up for anyone else.
 - Live updates are polling by design (1.5 s on the event page, 5 s on the
   dashboard) — don't introduce websockets or Supabase Realtime without being
   asked.
