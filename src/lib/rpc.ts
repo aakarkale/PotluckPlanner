@@ -22,7 +22,11 @@ export class RpcError extends Error {
   }
 }
 
-export async function rpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
+export async function rpc(
+  fn: string,
+  args: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<unknown> {
   const res = await fetch(`${BASE_URL}/rest/v1/rpc/${RPC_PREFIX}${fn}`, {
     method: 'POST',
     headers: {
@@ -31,6 +35,7 @@ export async function rpc(fn: string, args: Record<string, unknown>): Promise<un
       authorization: `Bearer ${ANON_KEY}`,
     },
     body: JSON.stringify(args),
+    signal,
   })
 
   if (!res.ok) {

@@ -38,13 +38,21 @@ export const centred =
     paint(ctx)
   }
 
-/**
- * Draws a picture into an offscreen canvas and separates it.
- *
- * On dark paper the "blue" plate is printed in pale ink, so it carries the
- * light areas instead of the dark ones; otherwise the picture would come out
- * as a photographic negative.
- */
+/** Brings a photo to an even exposure before printing, in place. A moody, dark
+ *  shot would otherwise come out solid blue on white paper and blank on blue. */
+export function evenExposure(data: Uint8ClampedArray): void {
+  let total = 0
+  for (let i = 0; i < data.length; i += 4) {
+    total += 0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]
+  }
+  const mean = total / (data.length / 4) / 255
+  if (mean <= 0 || mean >= 1) return
+  const gamma = Math.min(1.1, Math.max(0.4, Math.log(0.54) / Math.log(mean)))
+  const curve = Uint8ClampedArray.from({ length: 256 }, (_, v) => 255 * (v / 255) ** gamma)
+  for (let i = 0; i < data.length; i++) if (i % 4 !== 3) data[i] = curve[data[i]]
+}
+
+/** Draws a picture into an offscreen canvas and separates it. */
 export function separate(
   draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void,
   width: number,
@@ -55,12 +63,27 @@ export function separate(
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return separatePixels(new Uint8ClampedArray(width * height * 4), width, height)
+  draw(ctx, width, height)
+  return separatePixels(ctx.getImageData(0, 0, width, height).data, width, height, darkPaper)
+}
+
+/**
+ * Splits RGBA pixels into the two plates. Needs no browser, so the link
+ * previews (`previews/`) print with it too.
+ *
+ * On dark paper the "blue" plate is printed in pale ink, so it carries the
+ * light areas instead of the dark ones; otherwise the picture would come out
+ * as a photographic negative.
+ */
+export function separatePixels(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  darkPaper = false,
+): Plates {
   const blue = new Float32Array(width * height)
   const tomato = new Float32Array(width * height)
-  if (!ctx) return { width, height, blue, tomato }
-  draw(ctx, width, height)
-
-  const { data } = ctx.getImageData(0, 0, width, height)
   for (let i = 0; i < blue.length; i++) {
     const alpha = data[i * 4 + 3] / 255
     if (alpha === 0) continue
@@ -94,13 +117,16 @@ export function separate(
   return { width, height, blue, tomato }
 }
 
-/** One plate screened into dots: flat [x, y, radius] triples in plate pixels. */
+/** One plate screened into dots: flat [x, y, radius] triples in plate pixels.
+ *  Bare paper has no dots, unless `keepEmpty` asks for the whole grid (radius 0),
+ *  which lets one picture's dots be matched to another's. */
 export function screen(
   plate: Float32Array,
   width: number,
   height: number,
   pitch: number,
   angle: number,
+  keepEmpty = false,
 ): number[] {
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
@@ -126,7 +152,7 @@ export function screen(
         }
       }
       const radius = dotRadius(sum / 9, pitch)
-      if (radius > 0) dots.push(x, y, radius)
+      if (radius > 0 || keepEmpty) dots.push(x, y, radius)
     }
   }
   return dots

@@ -1,3 +1,49 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm run build && mv dist/index.html dist/app.html",
+  "functions": {
+    "api/page.js": {
+      "includeFiles": "dist/app.html",
+      "maxDuration": 10
+    },
+    "api/card.js": {
+      "includeFiles": "src/assets/{fonts,photos}/**",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/card.:format(png|gif|mp4)",
+      "destination": "/api/card?format=:format"
+    },
+    {
+      "source": "/p/:slug/card.:format(png|gif|mp4)",
+      "destination": "/api/card?slug=:slug&format=:format"
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|facebookexternalhit|Facebot|WhatsApp|Slack-|[Pp]review|[Ee]mbed|[Cc]rawl|[Ss]pider|[Ss]crap|Snapchat|Pinterest|redditbot|vkShare|Viber|SkypeUri|Iframely|Mastodon|Google-PageRenderer).*"
+        }
+      ],
+      "destination": "/api/page"
+    },
+    {
+      "source": "/(.*)",
+      "missing": [
+        {
+          "type": "header",
+          "key": "sec-fetch-dest"
+        }
+      ],
+      "destination": "/api/page"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/app.html"
+    }
+  ]
 }

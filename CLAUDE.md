@@ -4,8 +4,8 @@ Mobile-first SPA platform for potlucks: hosts sign up and create events;
 guests join via `/p/<slug>` share links with no login; live coverage stats.
 Vite + React 19 + Tailwind v4 + shadcn/ui subset, TanStack Query. Backend is
 Supabase Postgres only — SECURITY DEFINER RPC functions are the whole API
-(no server code, and auth is custom Postgres too — NOT GoTrue). See
-README.md for architecture.
+(auth is custom Postgres too — NOT GoTrue). The only server code is the
+link-preview functions (`previews/`, `api/`). See README.md for architecture.
 
 ## Commands
 
@@ -55,6 +55,15 @@ README.md for architecture.
   `covers.ts`: a bundled photo, or drawn dishes when there is no honest photo.
 - Photos in `src/assets/photos/` are real photographs. Never add AI-generated
   images. Every photo needs a row in `CREDITS.md` there with its licence.
+- Link previews (`previews/`): the only place for server code, and guests must
+  never depend on it. `vercel.json` sends browsers the static page and only link
+  readers to `api/page.js`; keep it that way (tested in `e2e/previews.spec.ts`).
+  A card's first and last frames are the finished picture, its words never move,
+  and it never shows the address, description or anyone's name. Raise `EDITION`
+  in `previews/event.ts` when the card's design changes. Keep the PNG under
+  300 kB and the GIF under 1 MB. `@napi-rs/canvas`, `gifenc` and
+  `h264-mp4-encoder` are for this folder only, never for `src/`. Code in
+  `src/print/` that both use has to run without a browser.
 - Motion: one big moment, on the landing page only (`src/pages/landing/`).
   `gsap` and `lenis` may be imported only from `landing/scene.ts`, which loads
   on demand; guests on `/p/<slug>` must never download it (tested). Everything

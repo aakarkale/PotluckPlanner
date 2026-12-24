@@ -4,7 +4,16 @@ export function eventUrl(slug: string): string {
   return `${window.location.origin}/p/${slug}`
 }
 
+/** Has the link's picture and film printed now, so they are waiting when the
+ *  link is pasted: some chat apps drop a preview that takes too long. The film
+ *  is only asked about (HEAD), which prints it without spending anyone's data. */
+function warmPreview(slug: string) {
+  fetch(`/p/${slug}/card.png`, { priority: 'low' }).catch(() => {})
+  fetch(`/p/${slug}/card.mp4`, { priority: 'low', method: 'HEAD' }).catch(() => {})
+}
+
 export async function copyEventLink(slug: string) {
+  warmPreview(slug)
   try {
     await navigator.clipboard.writeText(eventUrl(slug))
     toast.success('Link copied — send it to your guests')

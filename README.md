@@ -21,7 +21,7 @@ Postgres — SECURITY DEFINER functions are the API
             only the potluck_* RPC surface is callable)
 ```
 
-There is no application server. Every operation — sign up/in/out, create and
+There is no application server for the app itself. Every operation — sign up/in/out, create and
 manage events, add/claim/edit/delete dishes — is a Postgres function defined
 in `supabase/migrations/` (the current contract is `0002_platform.sql`).
 
@@ -74,6 +74,39 @@ or blocked, the field is simply a plain text field.
 - Swapping providers means reimplementing `searchAddresses` in
   `src/lib/geocode.ts`; nothing else touches it.
 
+### Link previews
+
+Chat apps read a page's HTML but never run it, so a shared link needs its title
+and picture filled in before it is served. Two small Vercel Functions do that,
+and nothing else:
+
+| Address                            | Function      | What                              |
+| ---------------------------------- | ------------- | --------------------------------- |
+| any page, asked for by a chat app  | `api/page.js` | the app shell with the right tags |
+| `/card.*`, `/p/<slug>/card.*`      | `api/card.js` | the picture (`png`, `gif`, `mp4`) |
+
+- **People never go through them.** `vercel.json` sends browsers the static
+  page as before; only link readers (by name, or because they do not send
+  `Sec-Fetch-Dest` as browsers do) reach `api/page.js`. If the database is slow
+  or paused, they get Potluck's own card after 2.5 s.
+- **The card** is the event's cookbook cover: its name, date and picture. It
+  moves: the cover's dots fall away to a set, empty table, then the dishes
+  people have added swell in. The first frame is always the finished picture,
+  because many apps never play the rest.
+- **Three files, because no format moves everywhere.** Messages plays the MP4 by
+  itself; Slack and Discord are given the GIF; WhatsApp and the rest show the
+  still, which stays far below WhatsApp's 600 kB limit.
+- **What a card says** is only the name, date and kinds of dish. The address,
+  description and people's names are left out, since a preview lands in a group
+  chat. Event pages are also marked `noindex`.
+- **Freshness.** The picture's address carries a version that changes when the
+  card would look different. A chat app still keeps whatever it fetched when the
+  link was sent. After a link is rotated its tags go generic at once; a picture
+  already fetched can stay in Vercel's cache for up to a day.
+
+The code is in `previews/`, reuses `src/print/`, and is bundled into
+`dist-previews/` by `pnpm build`.
+
 ## Design
 
 A cookbook printed in two inks. **Blue** is the working ink: text, buttons,
@@ -109,8 +142,9 @@ theme is the same book on blue paper.
 | `/p/<slug>`  | anyone | the potluck: tracker + overview tabs; host admin |
 
 Routing is a ~70-line history-API router (`src/lib/router.tsx`) — same
-philosophy as the 40-line RPC client. `vercel.json` rewrites all paths to
-`index.html` so deep links work.
+philosophy as the 40-line RPC client. `vercel.json` rewrites all paths to the
+one page so deep links work. The Vercel build renames `index.html` to `app.html`,
+so that `/` goes through those rewrites too instead of being served directly.
 
 ## Run & operate
 
@@ -138,6 +172,7 @@ philosophy as the 40-line RPC client. `vercel.json` rewrites all paths to
 ## Where things live
 
 - Database schema + entire API: `supabase/migrations/0002_platform.sql`
+- Link previews: `previews/` (functions in `api/`, routing in `vercel.json`)
 - RPC client: `src/lib/rpc.ts` (tiny fetch wrapper — no SDK), `src/lib/api.ts`
 - Router: `src/lib/router.tsx`; identity/session: `src/lib/identity.ts`
 - Auth hooks: `src/hooks/use-auth.ts`; data hooks: `src/hooks/use-potluck.ts`
