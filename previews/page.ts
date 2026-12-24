@@ -24,9 +24,8 @@ interface Preview {
 }
 
 const HOUSE: Preview = {
-  title: 'Who’s bringing the potato salad?',
-  description:
-    'Put the whole potluck menu on one link. Guests claim a dish without signing up, and you see what’s still missing.',
+  title: 'Plan a potluck without the endless group chat',
+  description: 'Every dish is in one list that stays up to date.',
   card: '/card',
   version: EDITION,
   alt: 'Plates of biryani, pie, samosas, salad and jalebi, printed in blue and tomato ink.',

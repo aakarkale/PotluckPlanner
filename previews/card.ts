@@ -29,7 +29,9 @@ export const HEIGHT = 630
 /** The picture strip, the same shape as the cover photos and the page header. */
 const STRIP = 366
 const PITCH = 6
-const MARGIN = 56
+/** Some apps trim the sides to fit their own shape: WhatsApp on a computer was
+ *  seen cutting 93 px off each. Words and the mark stay well inside that. */
+const MARGIN = 130
 
 const { paper, blue: BLUE, tomato: TOMATO } = INKS.light
 
@@ -142,6 +144,7 @@ function setTitle(ctx: SKRSContext2D, title: string): { lines: string[]; size: n
     [104, 1],
     [92, 1],
     [80, 1],
+    [74, 1],
     [68, 2],
     [62, 2],
     [54, 2],
@@ -384,8 +387,8 @@ export async function houseCard(): Promise<Card> {
       { picture: table(row(HOUSE_SECONDS)), rest: REST.dinner },
     ],
     {
-      title: 'Who’s bringing the potato salad?',
-      settled: 'One link for the whole menu. No sign-up for guests.',
+      title: 'Plan a potluck without the endless group chat',
+      settled: 'Every dish is in one list that stays up to date.',
       needed: '',
     },
   )
