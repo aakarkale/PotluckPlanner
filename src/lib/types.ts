@@ -45,6 +45,8 @@ export interface PotluckEvent {
 export interface PotluckEventSummary extends PotluckEvent {
   dishCount: number
   totalServings: number
+  /** Servings that reach a plate: at most one of each dish per guest. */
+  plateServings: number
   unclaimedCount: number
 }
 

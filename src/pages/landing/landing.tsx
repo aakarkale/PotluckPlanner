@@ -39,7 +39,7 @@ const INDEX = [
   },
   {
     term: 'Coverage, live',
-    text: 'Servings against headcount, worked out as dishes land, so you know you’re short before the party.',
+    text: 'How much of the menu each guest can have, worked out as dishes land, so you know what’s short before the party.',
   },
   {
     term: 'Guests, sign-up for',

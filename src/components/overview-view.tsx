@@ -1,9 +1,10 @@
 import { Check, Pencil, X } from 'lucide-react'
 import { useState } from 'react'
-import { ServingDots } from '@/components/serving-dots'
+import { PlateDots } from '@/components/plate-dots'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSetGuestCount } from '@/hooks/use-potluck'
+import { coveragePercent, plateServings, plateSummary } from '@/lib/coverage'
 import { CATEGORIES, CATEGORY_PLURAL_LABELS, type Dish, type PotluckEvent } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -34,8 +35,7 @@ export function OverviewView({ event, dishes }: OverviewViewProps) {
   const totalItems = dishes.length
   const totalServings = dishes.reduce((sum, d) => sum + d.servings, 0)
   const { guestCount } = event
-  const coverage = guestCount > 0 ? Math.round((totalServings / guestCount) * 100) : null
-  const shortBy = Math.max(0, guestCount - totalServings)
+  const coverage = coveragePercent(plateServings(dishes, guestCount), totalItems, guestCount)
 
   const startEditing = () => {
     setDraft(String(guestCount))
@@ -57,7 +57,7 @@ export function OverviewView({ event, dishes }: OverviewViewProps) {
         <p
           className={cn(
             'font-display mt-1 text-7xl leading-none tabular-nums',
-            shortBy > 0 && 'text-unclaimed-foreground',
+            coverage !== null && coverage < 100 && 'text-unclaimed-foreground',
           )}
         >
           {coverage === null ? '—' : `${coverage}%`}
@@ -67,11 +67,9 @@ export function OverviewView({ event, dishes }: OverviewViewProps) {
             ? event.isHost
               ? 'Set a guest count to see who is covered.'
               : 'No guest count yet.'
-            : shortBy > 0
-              ? `${shortBy} serving${shortBy === 1 ? '' : 's'} short.`
-              : "Everyone's covered."}
+            : plateSummary(dishes, guestCount)}
         </p>
-        <ServingDots servings={totalServings} guests={guestCount} className="mt-5" />
+        <PlateDots dishes={dishes} guests={guestCount} className="mt-5" />
       </section>
 
       <section>
