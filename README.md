@@ -91,6 +91,25 @@ or blocked, the field is simply a plain text field.
 - Swapping providers means reimplementing `searchAddresses` in
   `src/lib/geocode.ts`; nothing else touches it.
 
+### Calendar and directions
+
+Tapping an event's cover offers to add the potluck to a calendar; tapping the
+address opens directions. Both are plain links made in the browser
+(`src/lib/calendar.ts`), with no API or key, and nothing leaves the page until
+someone taps one.
+
+| Device         | Calendar                              | Directions  |
+| -------------- | ------------------------------------- | ----------- |
+| iPhone, iPad   | Apple Calendar first, then Google     | Apple Maps  |
+| Mac            | Apple Calendar first, then Google     | Apple Maps  |
+| Android        | Google first, then an `.ics` file     | Google Maps |
+| anything else  | Google first, then an `.ics` file     | Google Maps |
+
+- Potlucks have a date but no time, so they go in as all-day events.
+- On an iPhone only Safari can pass a file to Apple Calendar, and only as a
+  plain link typed `text/calendar`: with a `download` attribute it is saved to
+  Files instead. Other iPhone browsers get Google Calendar and a note.
+
 ### Link previews
 
 Chat apps read a page's HTML but never run it, so a shared link needs its title

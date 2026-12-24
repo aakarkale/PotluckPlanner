@@ -79,6 +79,11 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
   another, and dishes are weighted by kind (mains most, drinks least). The rule
   and `WEIGHTS` live only in `src/lib/coverage.ts`; `potluck_my_events` just
   counts per kind (`plates`), so never put weights in SQL.
+- The event cover (`event-cover.tsx`) is one big "Add to calendar" button: the
+  date is a real button stretched over the card, so anything else tappable on it
+  needs `relative z-10`. Links are built in `src/lib/calendar.ts`, per device
+  from `src/lib/device.ts`. On iPhones the calendar file must stay a plain link
+  typed `text/calendar`, without `download`.
 - Live updates are polling by design (1.5 s on the event page, 5 s on the
   dashboard) — don't introduce websockets or Supabase Realtime without being
   asked.
