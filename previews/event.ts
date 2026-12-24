@@ -17,7 +17,7 @@ export interface SharedEvent {
 export const INVITATION = 'You’re invited to a potluck'
 
 /** Raise when the card's design changes, so apps fetch the new one. */
-export const EDITION = '1'
+export const EDITION = '2'
 
 /** Chat apps give up on a slow link, so a slow or paused database must not hold
  *  the preview back. They get the platform's own card instead. */

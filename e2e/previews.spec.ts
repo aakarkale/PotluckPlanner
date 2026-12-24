@@ -116,6 +116,33 @@ test('the still is a full-size picture WhatsApp will accept', async () => {
   expect(file.length).toBeLessThan(300_000)
 })
 
+test('words stay clear of the sides, which some apps trim', async ({ page: browser }) => {
+  // The longest line of a date, and a title that fills both of its lines.
+  const slug = await createEvent('Neighbourhood get-together, bring a chair and an umbrella', '2099-09-23')
+  await browser.goto('/favicon.svg')
+  for (const url of ['/card.png', tag((await page(`/p/${slug}`)).html, 'og:image')!]) {
+    const file = Buffer.from(await (await card(url)).arrayBuffer())
+    const inked = await browser.evaluate(async (base64) => {
+      const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([data], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0)
+      // Below the picture, which is meant to run off the edges.
+      const { data: pixels, width } = ctx.getImageData(0, 380, image.width, image.height - 380)
+      const columns = Array.from({ length: width }, (_, x) => x).filter((x) => {
+        for (let i = x * 4; i < pixels.length; i += width * 4) if (pixels[i] < 200) return true
+        return false
+      })
+      return { from: columns[0], to: columns.at(-1)! }
+    }, file.toString('base64'))
+    expect(inked.from).toBeGreaterThan(110)
+    expect(inked.to).toBeLessThan(1090)
+    // The lettering is there at all.
+    expect(inked.to - inked.from).toBeGreaterThan(700)
+  }
+})
+
 test('the GIF loops, moves and opens on the finished picture', async ({ page: browser }) => {
   const response = await card('/card.gif')
   const file = Buffer.from(await response.arrayBuffer())

@@ -59,7 +59,8 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
   never depend on it. `vercel.json` sends browsers the static page and only link
   readers to `api/page.js`; keep it that way (tested in `e2e/previews.spec.ts`).
   A card's first and last frames are the finished picture, its words never move,
-  and it never shows the address, description or anyone's name. Raise `EDITION`
+  and it never shows the address, description or anyone's name. Words stay 130 px
+  in from the sides, because some apps trim them. Raise `EDITION`
   in `previews/event.ts` when the card's design changes. Keep the PNG under
   300 kB and the GIF under 1 MB. `@napi-rs/canvas`, `gifenc` and
   `h264-mp4-encoder` are for this folder only, never for `src/`. Code in
