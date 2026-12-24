@@ -1,9 +1,7 @@
 import {
-  CalendarDays,
   LayoutDashboard,
   Link2,
   Loader2,
-  MapPin,
   Pencil,
   RefreshCw,
   ShieldCheck,
@@ -11,9 +9,9 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { EmptyState } from '@/components/empty-state'
+import { EventCover } from '@/components/event-cover'
 import { EventFormDialog } from '@/components/event-form-dialog'
 import { Header } from '@/components/header'
-import { HeaderBackdrop } from '@/components/header-backdrop'
 import { OverviewView } from '@/components/overview-view'
 import { TrackerView } from '@/components/tracker-view'
 import {
@@ -38,7 +36,7 @@ import {
 import { useTitle } from '@/hooks/use-title'
 import { ApiError } from '@/lib/api'
 import { Link, navigate } from '@/lib/router'
-import { copyEventLink, formatEventDate } from '@/lib/share'
+import { copyEventLink } from '@/lib/share'
 import type { PotluckEvent } from '@/lib/types'
 
 function EventNotFound() {
@@ -202,39 +200,9 @@ export default function EventPage({ slug }: { slug: string }) {
         </main>
       ) : (
         <main className="mx-auto max-w-2xl px-4 pt-4 pb-12">
-          {/* The cookbook cover: a printed picture over a solid title plate. */}
-          <div className="border-primary mb-5 overflow-hidden rounded-2xl border-2">
-            <HeaderBackdrop name={query.data.event.name} />
-            <div className="bg-primary text-primary-foreground flex flex-col gap-x-2 gap-y-2 px-4 pt-4 pb-4 sm:flex-row sm:items-start sm:justify-between sm:px-5 sm:pb-5">
-              <div className="min-w-0">
-                <h1 className="font-display text-3xl leading-[1.08] text-balance break-words sm:text-4xl">
-                  {query.data.event.name}
-                </h1>
-                {(query.data.event.date || query.data.event.location) && (
-                  <div className="mt-2.5 flex flex-col gap-1 text-[0.9375rem] font-medium">
-                    {query.data.event.date && (
-                      <span className="flex items-center gap-2">
-                        <CalendarDays className="size-4 shrink-0" />
-                        {formatEventDate(query.data.event.date)}
-                      </span>
-                    )}
-                    {query.data.event.location && (
-                      <span className="flex min-w-0 items-start gap-2">
-                        <MapPin className="mt-0.5 size-4 shrink-0" />
-                        <span className="min-w-0 break-words">{query.data.event.location}</span>
-                      </span>
-                    )}
-                  </div>
-                )}
-                {query.data.event.description && (
-                  <p className="mt-3 max-w-prose text-[0.9375rem] leading-relaxed text-pretty break-words">
-                    {query.data.event.description}
-                  </p>
-                )}
-              </div>
-              {query.data.event.isHost && <HostControls event={query.data.event} />}
-            </div>
-          </div>
+          <EventCover event={query.data.event}>
+            {query.data.event.isHost && <HostControls event={query.data.event} />}
+          </EventCover>
 
           <Tabs defaultValue="tracker">
             <TabsList className="mb-3 w-full">
