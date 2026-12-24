@@ -22,6 +22,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   event_not_found: 'That potluck does not exist — the link may have changed.',
   not_event_host: 'Only the host of this potluck can do that.',
   event_limit_reached: 'You have reached the limit of 25 potlucks per account.',
+  date_required: 'Pick a date to go with that time.',
   guest_count_out_of_range: 'Guest count must be between 0 and 9999.',
   slug_generation_failed: 'Could not mint a share link. Please try again.',
   // dishes
@@ -85,6 +86,7 @@ export function changePassword(current: string, next: string): Promise<void> {
 export interface EventInput {
   name: string
   date: string | null
+  time: string | null
   location: string | null
   description: string | null
   guestCount: number
@@ -98,6 +100,7 @@ export function createEvent(input: EventInput): Promise<PotluckEvent> {
     p_location: input.location,
     p_description: input.description,
     p_guest_count: input.guestCount,
+    p_time: input.time,
   })
 }
 
@@ -113,6 +116,8 @@ export function updateEvent(id: string, input: EventInput): Promise<PotluckEvent
     p_description: input.description,
     p_clear_description: input.description === null,
     p_guest_count: input.guestCount,
+    p_time: input.time,
+    p_clear_time: input.time === null,
   })
 }
 

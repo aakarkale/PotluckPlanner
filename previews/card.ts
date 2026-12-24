@@ -21,7 +21,7 @@ import {
   TOMATO_ANGLE,
 } from '@/print/halftone'
 import { INKS } from '@/print/inks'
-import { formatLongDate, INVITATION, isPast, printable, servedKinds, type SharedEvent } from './event'
+import { formatWhen, INVITATION, isPast, printable, servedKinds, type SharedEvent } from './event'
 
 export const WIDTH = 1200
 export const HEIGHT = 630
@@ -422,7 +422,7 @@ export async function eventCard(event: SharedEvent): Promise<Card> {
   return compose(pictures, {
     // A name in letters we have no type for is left to the chat app to show.
     title: printable(event.name) || INVITATION,
-    settled: event.date ? formatLongDate(event.date) : '',
+    settled: formatWhen(event),
     needed: event.date && isPast(event.date) ? '' : 'What are you bringing?',
   })
 }

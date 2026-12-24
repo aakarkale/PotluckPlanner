@@ -198,6 +198,7 @@ test('host signs up, creates a potluck, and gets a share link', async () => {
   await host.getByRole('button', { name: 'New potluck' }).first().click()
   await host.getByLabel('Name').fill('Friendsgiving 2026')
   await host.getByLabel('Date (optional)').fill('2026-11-21')
+  await host.getByLabel('Time (optional)').fill('17:30')
   await host.getByLabel('Guests expected').fill('25')
   await host.getByLabel('Location (optional)').fill("Dana's place")
   await host.getByLabel(/Notes for guests/).fill('Oven access is limited.')
@@ -208,6 +209,7 @@ test('host signs up, creates a potluck, and gets a share link', async () => {
 
   await expect(host.getByRole('heading', { name: 'Friendsgiving 2026' })).toBeVisible()
   await expect(host.getByText("Dana's place")).toBeVisible()
+  await expect(host.getByText('Sat, Nov 21, 2026, 5:30 PM')).toBeVisible()
   await expect(host.getByText('Oven access is limited.')).toBeVisible()
   await expect(host.getByText('Host', { exact: true })).toBeVisible()
 })

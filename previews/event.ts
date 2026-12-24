@@ -10,6 +10,8 @@ export interface SharedEvent {
   name: string
   /** ISO date (YYYY-MM-DD) or null. */
   date: string | null
+  /** Start time (HH:MM) or null. */
+  time: string | null
   dishes: { name: string; category: Category }[]
 }
 
@@ -32,6 +34,7 @@ export async function sharedEvent(slug: string): Promise<SharedEvent | null> {
     return {
       name: data.event.name,
       date: data.event.date,
+      time: data.event.time ?? null,
       dishes: data.dishes.map(({ name, category }) => ({ name, category })),
     }
   } catch (error) {
@@ -51,6 +54,7 @@ export function servedKinds({ dishes }: SharedEvent): DishKind[] {
 export function version(event: SharedEvent): string {
   const past = event.date !== null && isPast(event.date)
   const parts = [EDITION, event.name, event.date, past, servedKinds(event)]
+  if (event.time) parts.push(event.time)
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 10)
 }
 
@@ -70,13 +74,20 @@ export function printable(text: string): string {
     .trim()
 }
 
-export function formatLongDate(iso: string): string {
+/** "Saturday, July 4", or "Sat, Jul 4, 6:00 PM": with a time, the long form
+ *  would push the rest of the card's line off its edge. */
+export function formatWhen({ date, time }: Pick<SharedEvent, 'date' | 'time'>): string {
+  if (!date) return ''
+  const width = time ? 'short' : 'long'
   return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'long',
+    weekday: width,
+    month: width,
     day: 'numeric',
+    ...(time && { hour: 'numeric', minute: '2-digit' }),
     timeZone: 'UTC',
-  }).format(new Date(`${iso}T00:00:00Z`))
+  })
+    .format(new Date(`${date}T${time ?? '00:00'}Z`))
+    .replaceAll('\u202f', ' ')
 }
 
 /** True once the date is over everywhere on Earth. */

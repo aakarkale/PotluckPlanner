@@ -19,7 +19,8 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
 
 - The API contract lives in `supabase/migrations/` (current:
   `0002_platform.sql`, with `potluck_my_events` replaced in
-  `0004_coverage_by_kind.sql`), namespaced so the same SQL works dedicated or
+  `0004_coverage_by_kind.sql` and `potluck_create_event` /
+  `potluck_update_event` in `0005_event_time.sql`), namespaced so the same SQL works dedicated or
   colocated in a shared Supabase project. When changing it, keep: tables in
   the private `potluck`/`potluck_private` schemas, RLS-enabled, no policies;
   functions `potluck_`-prefixed in `public` with `security definer`,
@@ -84,6 +85,11 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
   needs `relative z-10`. Links are built in `src/lib/calendar.ts`, per device
   from `src/lib/device.ts`. On iPhones the calendar file must stay a plain link
   typed `text/calendar`, without `download`.
+- An event's `time` is the time where the potluck is: no time zone, never
+  converted, never without a date. Format it with `formatEventDate`.
+- Editing an event never changes its slug; only `potluck_rotate_slug` does. The
+  edit form fills itself in when it opens and ignores later polls, so live
+  updates cannot wipe what the host is typing.
 - Live updates are polling by design (1.5 s on the event page, 5 s on the
   dashboard) — don't introduce websockets or Supabase Realtime without being
   asked.

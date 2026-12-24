@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { calendarFile, googleCalendarUrl, type CalendarEvent } from '@/lib/calendar'
+import { calendarFile, googleCalendarUrl, HOURS, type CalendarEvent } from '@/lib/calendar'
 import { detectOs, opensCalendarFiles } from '@/lib/device'
 import { formatEventDate } from '@/lib/share'
 
@@ -109,8 +109,10 @@ export function CalendarDialog({
           <CalendarPlus className="mb-1 size-7" />
           <DialogTitle>Add {event.name} to your calendar?</DialogTitle>
           <DialogDescription>
-            All day on {formatEventDate(event.date)}, with{' '}
-            {event.location ? 'the location and ' : ''}a link back to this page.
+            {event.time
+              ? `${formatEventDate(event.date, event.time)}, for ${HOURS} hours`
+              : `All day on ${formatEventDate(event.date)}`}
+            , with {event.location ? 'the location and ' : ''}a link back to this page.
           </DialogDescription>
         </DialogHeader>
         <CalendarLinks event={event} link={link} onDone={() => onOpenChange(false)} />

@@ -29,7 +29,11 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 }
 
 let token: string
-const createEvent = async (date: string | null, location: string | null = PLACE) =>
+const createEvent = async (
+  date: string | null,
+  location: string | null = PLACE,
+  time: string | null = null,
+) =>
   (
     await rpc<{ slug: string }>('create_event', {
       p_token: token,
@@ -38,6 +42,7 @@ const createEvent = async (date: string | null, location: string | null = PLACE)
       p_location: location,
       p_description: 'Ring twice; bring a chair, please.',
       p_guest_count: 12,
+      p_time: time,
     })
   ).slug
 
@@ -159,6 +164,24 @@ test('on Android, Google comes first and the address opens Google Maps', async (
   await page.context().close()
 })
 
+test('with a start time, the entry is three hours on the host’s clock', async ({ browser }) => {
+  const slug = await createEvent('2026-12-31', PLACE, '22:30')
+  const page = await visit(browser, slug, IPHONE, true)
+  await expect(page.getByTestId('event-cover')).toContainText('Thu, Dec 31, 2026, 10:30 PM')
+  await page.getByRole('button', { name: /Add to calendar/ }).tap()
+  await expect(page.getByRole('dialog')).toContainText(
+    'Thu, Dec 31, 2026, 10:30 PM, for 3 hours, with the location and a link back to this page.',
+  )
+  // No "Z" and no time zone: half past ten is half past ten at the party.
+  const lines = (await readFile(page, 'Apple Calendar')).text.split('\r\n')
+  expect(lines).toContain('DTSTART:20261231T223000')
+  expect(lines).toContain('DTEND:20270101T013000')
+  expect(lines).not.toContain('TRANSP:TRANSPARENT')
+  await page.getByRole('link', { name: 'Google Calendar' }).tap()
+  expect((await newTab(page)).searchParams.get('dates')).toBe('20261231T223000/20270101T013000')
+  await page.context().close()
+})
+
 test('a computer keeps the page open, and downloads a file', async ({ browser }) => {
   const slug = await createEvent('2026-12-26')
   const page = await visit(browser, slug, WINDOWS)
@@ -214,6 +237,7 @@ test('calendar files survive long, accented and year-end details', () => {
     id: 'abc',
     name: 'Réveillon à la maison \\ 大晦日',
     date: '2026-12-31',
+    time: null,
     location: null,
     description: `Première ligne\r\nBEGIN:VEVENT\n${'é'.repeat(200)}`,
     updatedAt: '2026-12-24T18:10:29.123456+00:00',

@@ -35,6 +35,8 @@ export interface PotluckEvent {
   name: string
   /** ISO date (YYYY-MM-DD) or null. */
   date: string | null
+  /** Start time where the potluck is (HH:MM, 24-hour) or null. Never without a date. */
+  time: string | null
   location: string | null
   description: string | null
   guestCount: number

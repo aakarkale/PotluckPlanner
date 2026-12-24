@@ -2,21 +2,25 @@ import type { Os } from './device'
 import type { PotluckEvent } from './types'
 
 // "Add to calendar" and "Directions" are plain links made in the browser: no
-// API, no key, and nothing is sent anywhere until the guest taps one. Potlucks
-// have a date but no time, so they go in as all-day events.
+// API, no key, and nothing is sent anywhere until the guest taps one.
 
 export type CalendarEvent = Pick<
   PotluckEvent,
-  'id' | 'name' | 'location' | 'description' | 'updatedAt'
+  'id' | 'name' | 'time' | 'location' | 'description' | 'updatedAt'
 > & { date: string }
 
-const compact = (iso: string) => iso.replaceAll('-', '')
+/** Hosts only give a start, and calendars want an end. */
+export const HOURS = 3
 
-/** All-day events end on the morning after. */
-function dayAfter(iso: string): string {
-  const date = new Date(`${iso}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + 1)
-  return date.toISOString().slice(0, 10)
+/** Start and end as calendars write them. Without a time it is an all-day event,
+ *  which ends the morning after. With one, there is no time zone on purpose: six
+ *  o'clock is six o'clock where the potluck is. */
+function span({ date, time }: CalendarEvent): [start: string, end: string] {
+  const start = new Date(`${date}T${time || '00:00'}Z`)
+  const end = new Date(start.getTime() + (time ? HOURS : 24) * 60 * 60 * 1000)
+  const write = (moment: Date) =>
+    moment.toISOString().replace(/[-:]/g, '').slice(0, time ? 15 : 8)
+  return [write(start), write(end)]
 }
 
 const notes = (event: CalendarEvent, link: string) =>
@@ -26,7 +30,7 @@ export function googleCalendarUrl(event: CalendarEvent, link: string): string {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: event.name,
-    dates: `${compact(event.date)}/${compact(dayAfter(event.date))}`,
+    dates: span(event).join('/'),
     details: notes(event, link),
   })
   if (event.location) params.set('location', event.location)
@@ -57,6 +61,8 @@ function fold(line: string): string {
  *  UID stays the same, so adding it again updates it instead of doubling it. */
 export function calendarFile(event: CalendarEvent, link: string): string {
   const stamp = new Date(event.updatedAt).toISOString().replace(/[-:]|\.\d+/g, '')
+  const [start, end] = span(event)
+  const kind = event.time ? '' : ';VALUE=DATE'
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -65,13 +71,14 @@ export function calendarFile(event: CalendarEvent, link: string): string {
     'BEGIN:VEVENT',
     `UID:${event.id}@potluck`,
     `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${compact(event.date)}`,
-    `DTEND;VALUE=DATE:${compact(dayAfter(event.date))}`,
+    `DTSTART${kind}:${start}`,
+    `DTEND${kind}:${end}`,
     `SUMMARY:${escapeText(event.name)}`,
     ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
     `DESCRIPTION:${escapeText(notes(event, link))}`,
     `URL:${link}`,
-    'TRANSP:TRANSPARENT',
+    // An all-day entry should not make the whole day look busy.
+    ...(event.time ? [] : ['TRANSP:TRANSPARENT']),
     'END:VEVENT',
     'END:VCALENDAR',
   ]

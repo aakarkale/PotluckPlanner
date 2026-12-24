@@ -24,7 +24,8 @@ Postgres — SECURITY DEFINER functions are the API
 There is no application server for the app itself. Every operation — sign up/in/out, create and
 manage events, add/claim/edit/delete dishes — is a Postgres function defined
 in `supabase/migrations/` (the current contract is `0002_platform.sql`,
-with `potluck_my_events` replaced by `0004_coverage_by_kind.sql`).
+with `potluck_my_events` replaced by `0004_coverage_by_kind.sql` and
+`potluck_create_event` / `potluck_update_event` by `0005_event_time.sql`).
 
 ### Auth model (deliberate, documented)
 
@@ -105,7 +106,9 @@ someone taps one.
 | Android        | Google first, then an `.ics` file     | Google Maps |
 | anything else  | Google first, then an `.ics` file     | Google Maps |
 
-- Potlucks have a date but no time, so they go in as all-day events.
+- With a start time the entry lasts three hours, since hosts only give a start;
+  without one it is an all-day event. The time has no time zone: it is the time
+  where the potluck is, on every guest's screen and in every calendar.
 - On an iPhone only Safari can pass a file to Apple Calendar, and only as a
   plain link typed `text/calendar`: with a `download` attribute it is saved to
   Files instead. Other iPhone browsers get Google Calendar and a note.
@@ -132,7 +135,7 @@ and nothing else:
 - **Three files, because no format moves everywhere.** Messages plays the MP4 by
   itself; Slack and Discord are given the GIF; WhatsApp and the rest show the
   still, which stays far below WhatsApp's 600 kB limit.
-- **What a card says** is only the name, date and kinds of dish. The address,
+- **What a card says** is only the name, date, time and kinds of dish. The address,
   description and people's names are left out, since a preview lands in a group
   chat. Event pages are also marked `noindex`.
 - **Freshness.** The picture's address carries a version that changes when the
