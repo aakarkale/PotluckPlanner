@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { DishCard } from '@/components/dish-card'
 import { PlateDots } from '@/components/plate-dots'
-import { coveragePercent, plateServings, plateSummary } from '@/lib/coverage'
+import { plateSummary, shortDishes } from '@/lib/coverage'
 import type { Dish } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -26,7 +26,7 @@ export function Demo() {
   const [claimed, setClaimed] = useState(false)
   const [guests, setGuests] = useState(12)
   const menu = MENU.map((d) => (d.broughtBy === null && claimed ? { ...d, broughtBy: 'You' } : d))
-  const short = coveragePercent(plateServings(menu, guests), menu.length, guests) !== 100
+  const short = shortDishes(menu, guests).length > 0
 
   return (
     <section className="bg-secondary">

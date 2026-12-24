@@ -91,7 +91,7 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 }
 
 function EventCard({ event }: { event: PotluckEventSummary }) {
-  const coverage = coveragePercent(event.plateServings, event.dishCount, event.guestCount)
+  const coverage = coveragePercent(event.plates, event.guestCount)
   const details = [event.date && formatEventDate(event.date), event.location].filter(Boolean)
 
   return (

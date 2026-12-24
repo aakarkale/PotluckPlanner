@@ -264,11 +264,12 @@ test('overview shows live coverage; guests cannot edit the guest count', async (
   await expect(guest.getByTestId('stat-total-items')).toContainText('3')
   await expect(guest.getByTestId('stat-total-servings')).toContainText('30')
   await expect(guest.getByTestId('stat-guest-count')).toContainText('25')
-  // Plenty of servings, but only 12, 8 and 10 of the 25 guests get each dish.
-  await expect(guest.getByTestId('stat-coverage')).toContainText('40%')
+  // Plenty of servings, but only 12, 8 and 10 of the 25 guests get each dish:
+  // (12 x 4 + 8 x 3 + 10 x 1) / (25 x 8), for a main, a side and a drink.
+  await expect(guest.getByTestId('stat-coverage')).toContainText('41%')
   await expect(guest.getByTestId('stat-coverage')).toContainText('Each guest can have 1 of the 3 dishes.')
   await expect(guest.getByTestId('short-dishes')).toContainText(
-    'Not enough for all 25 guests: Something green (serves 8), Mango lassi (serves 10), Roast turkey (serves 12).',
+    'Not enough for all 25 guests: Roast turkey (serves 12), Something green (serves 8), Mango lassi (serves 10).',
   )
   await expect(guest.getByLabel('Edit guest count')).toBeHidden()
   await guest.getByRole('tab', { name: 'Tracker' }).click()
@@ -288,9 +289,9 @@ test('host edits the guest dish (admin override) and adjusts the headcount', asy
   await host.getByRole('spinbutton').fill('40')
   await host.getByLabel('Save guest count').click()
   await expect(host.getByTestId('stat-guest-count')).toContainText('40')
-  // 12 + 8 + 70 servings, but a plate takes one lassi: (12 + 8 + 40) / (3 x 40).
+  // 70 lassis, but a plate takes one: (12 x 4 + 8 x 3 + 40 x 1) / (40 x 8).
   // The spare lassi must not hide that the turkey and the greens run out.
-  await expect(host.getByTestId('stat-coverage')).toContainText('50%')
+  await expect(host.getByTestId('stat-coverage')).toContainText('35%')
   await expect(host.getByTestId('short-dishes')).not.toContainText('Mango lassi')
 
   // The guest's poll picks up the new headcount.
@@ -334,7 +335,7 @@ test('dashboard summarizes the potluck and survives sign out/in', async () => {
   await expect(card).toContainText('Friendsgiving: Final Form')
   await expect(card).toContainText('3 dishes')
   await expect(card).toContainText('90 servings')
-  await expect(card).toContainText('50% covered')
+  await expect(card).toContainText('35% covered')
 
   await host.getByRole('button', { name: 'Sign out' }).click()
   await expect(host).toHaveURL('/')
