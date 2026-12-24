@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { useAuth, useChangePassword, useSignOut } from '@/hooks/use-auth'
 import { useCreateEvent, useMyEvents } from '@/hooks/use-potluck'
 import { useTitle } from '@/hooks/use-title'
+import { coveragePercent } from '@/lib/coverage'
 import { Link, navigate } from '@/lib/router'
 import { copyEventLink, formatEventDate } from '@/lib/share'
 import type { PotluckEventSummary } from '@/lib/types'
@@ -90,8 +91,7 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 }
 
 function EventCard({ event }: { event: PotluckEventSummary }) {
-  const coverage =
-    event.guestCount > 0 ? Math.round((event.totalServings / event.guestCount) * 100) : null
+  const coverage = coveragePercent(event.plateServings, event.dishCount, event.guestCount)
   const details = [event.date && formatEventDate(event.date), event.location].filter(Boolean)
 
   return (
@@ -131,7 +131,7 @@ function EventCard({ event }: { event: PotluckEventSummary }) {
               coverage >= 100 ? 'border-primary' : 'border-ink-tomato',
             )}
           >
-            <div className="bg-primary h-full" style={{ width: `${Math.min(100, coverage)}%` }} />
+            <div className="bg-primary h-full" style={{ width: `${coverage}%` }} />
           </div>
           <span className="text-sm font-semibold tabular-nums">{coverage}% covered</span>
         </div>

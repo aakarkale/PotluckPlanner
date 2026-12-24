@@ -18,7 +18,8 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
 ## Rules
 
 - The API contract lives in `supabase/migrations/` (current:
-  `0002_platform.sql`), namespaced so the same SQL works dedicated or
+  `0002_platform.sql`, with `potluck_my_events` replaced in
+  `0003_plate_coverage.sql`), namespaced so the same SQL works dedicated or
   colocated in a shared Supabase project. When changing it, keep: tables in
   the private `potluck`/`potluck_private` schemas, RLS-enabled, no policies;
   functions `potluck_`-prefixed in `public` with `security definer`,
@@ -73,6 +74,10 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
 - The occasions accordion (`landing/occasions.tsx`) plays without hovering, on
   purpose: pictures take turns when side by side, and open with the scroll when
   stacked. Keep its pause button; anything that moves by itself needs one.
+- Coverage is one guest's plate, not a pile of servings: a dish counts at most
+  one serving per guest, over dishes x guests, so spare servings of one dish
+  never hide a shortage of another. The rule lives in `src/lib/coverage.ts` and,
+  for the dashboard, in `potluck_my_events` (`plateServings`); change both.
 - Live updates are polling by design (1.5 s on the event page, 5 s on the
   dashboard) — don't introduce websockets or Supabase Realtime without being
   asked.

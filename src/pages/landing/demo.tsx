@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { DishCard } from '@/components/dish-card'
-import { ServingDots } from '@/components/serving-dots'
+import { PlateDots } from '@/components/plate-dots'
+import { coveragePercent, plateServings, plateSummary } from '@/lib/coverage'
 import type { Dish } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 const dish = (id: string, rest: Pick<Dish, 'name' | 'category' | 'servings' | 'broughtBy'>): Dish => ({
   id,
@@ -22,10 +24,9 @@ const noop = () => {}
 /** The real dish cards and coverage dots from the event page, on pretend data. */
 export function Demo() {
   const [claimed, setClaimed] = useState(false)
-  const [guests, setGuests] = useState(32)
+  const [guests, setGuests] = useState(12)
   const menu = MENU.map((d) => (d.broughtBy === null && claimed ? { ...d, broughtBy: 'You' } : d))
-  const servings = menu.reduce((sum, d) => sum + d.servings, 0)
-  const short = Math.max(0, guests - servings)
+  const short = coveragePercent(plateServings(menu, guests), menu.length, guests) !== 100
 
   return (
     <section className="bg-secondary">
@@ -48,22 +49,19 @@ export function Demo() {
             <input
               id="demo-guests"
               type="range"
-              min={8}
-              max={60}
+              min={4}
+              max={30}
               value={guests}
               onChange={(e) => setGuests(Number(e.target.value))}
               className="accent-primary mt-2 h-8 w-full cursor-pointer"
             />
-            <p className="mt-2 text-lg font-semibold" aria-live="polite">
-              {short > 0 ? (
-                <span className="text-unclaimed-foreground">
-                  {short} serving{short === 1 ? '' : 's'} short.
-                </span>
-              ) : (
-                'Everyone’s covered.'
-              )}
+            <p
+              className={cn('mt-2 text-lg font-semibold', short && 'text-unclaimed-foreground')}
+              aria-live="polite"
+            >
+              {plateSummary(menu, guests)}
             </p>
-            <ServingDots servings={servings} guests={guests} className="mt-4 min-h-28" />
+            <PlateDots dishes={menu} guests={guests} className="mt-4 min-h-32" />
           </div>
         </div>
 
