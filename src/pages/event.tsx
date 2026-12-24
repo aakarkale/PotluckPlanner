@@ -8,9 +8,10 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useState } from 'react'
+import { DeleteEventDialog } from '@/components/delete-event-dialog'
+import { EditEventDialog } from '@/components/edit-event-dialog'
 import { EmptyState } from '@/components/empty-state'
 import { EventCover } from '@/components/event-cover'
-import { EventFormDialog } from '@/components/event-form-dialog'
 import { Header } from '@/components/header'
 import { OverviewView } from '@/components/overview-view'
 import { TrackerView } from '@/components/tracker-view'
@@ -27,12 +28,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/hooks/use-auth'
-import {
-  useDeleteEvent,
-  useEvent,
-  useRotateSlug,
-  useUpdateEvent,
-} from '@/hooks/use-potluck'
+import { useEvent, useRotateSlug } from '@/hooks/use-potluck'
 import { useTitle } from '@/hooks/use-title'
 import { ApiError } from '@/lib/api'
 import { Link, navigate } from '@/lib/router'
@@ -40,7 +36,7 @@ import { copyEventLink } from '@/lib/share'
 import type { PotluckEvent } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-function EventNotFound() {
+function EventNotFound({ signedIn }: { signedIn: boolean }) {
   return (
     <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
       <EmptyState
@@ -48,7 +44,11 @@ function EventNotFound() {
         text="The link may have been rotated by the host, or the potluck was deleted. Ask the host for a fresh link."
       >
         <Button asChild variant="outline">
-          <Link to="/">Go to the home page</Link>
+          {signedIn ? (
+            <Link to="/dashboard">Go to your potlucks</Link>
+          ) : (
+            <Link to="/">Go to the home page</Link>
+          )}
         </Button>
       </EmptyState>
     </main>
@@ -63,9 +63,8 @@ function HostControls({ event }: { event: PotluckEvent }) {
   const [rotateOpen, setRotateOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
 
-  const updateEvent = useUpdateEvent(event.slug)
   const rotateSlug = useRotateSlug((slug) => navigate(`/p/${slug}`, { replace: true }))
-  const deleteEvent = useDeleteEvent(() => navigate('/dashboard'))
+  const toDashboard = () => navigate('/dashboard')
 
   return (
     <div className="-ml-2.5 flex shrink-0 sm:-mt-1 sm:-mr-2 sm:ml-0">
@@ -98,17 +97,17 @@ function HostControls({ event }: { event: PotluckEvent }) {
         <Trash2 className="size-4" />
       </Button>
 
-      <EventFormDialog
+      <EditEventDialog
+        event={event}
         open={editOpen}
         onOpenChange={setEditOpen}
+        onDeleted={toDashboard}
+      />
+      <DeleteEventDialog
         event={event}
-        pending={updateEvent.isPending}
-        onSubmit={(input) =>
-          updateEvent.mutate(
-            { id: event.id, input },
-            { onSuccess: () => setEditOpen(false) },
-          )
-        }
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onDeleted={toDashboard}
       />
 
       <AlertDialog open={rotateOpen} onOpenChange={setRotateOpen}>
@@ -128,27 +127,6 @@ function HostControls({ event }: { event: PotluckEvent }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {event.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The potluck and every dish in it are removed for everyone. This can&apos;t be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => deleteEvent.mutate(event.id)}
-            >
-              Delete potluck
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }
@@ -156,21 +134,23 @@ function HostControls({ event }: { event: PotluckEvent }) {
 export default function EventPage({ slug }: { slug: string }) {
   const { user } = useAuth()
   const query = useEvent(slug)
-  useTitle(query.data ? `${query.data.event.name} — Potluck` : undefined)
 
   const notFound =
     query.isError && query.error instanceof ApiError && query.error.code === 'event_not_found'
+  // Deleted while open: the last answer is still remembered, and must not show.
+  const event = notFound ? undefined : query.data?.event
+  useTitle(event ? `${event.name} — Potluck` : undefined)
 
   return (
     <div className="min-h-dvh">
       <Header brandTo={user ? '/dashboard' : '/'}>
-        {query.data?.event.isHost && (
+        {event?.isHost && (
           <span className="mr-1 flex items-center gap-1 text-sm font-semibold">
             <ShieldCheck className="size-4" />
             Host
           </span>
         )}
-        {user && !query.data?.event.isHost && (
+        {user && !event?.isHost && (
           <Button asChild variant="ghost" size="sm">
             <Link to="/dashboard">
               <LayoutDashboard />
@@ -178,7 +158,7 @@ export default function EventPage({ slug }: { slug: string }) {
             </Link>
           </Button>
         )}
-        {query.data && (
+        {event && (
           <Button variant="outline" size="sm" onClick={() => copyEventLink(slug)}>
             <Link2 />
             Share
@@ -192,7 +172,7 @@ export default function EventPage({ slug }: { slug: string }) {
           Setting the table…
         </div>
       ) : notFound ? (
-        <EventNotFound />
+        <EventNotFound signedIn={user !== null} />
       ) : query.isError ? (
         <main className="mx-auto max-w-2xl px-4 pt-6 pb-12">
           <EmptyState

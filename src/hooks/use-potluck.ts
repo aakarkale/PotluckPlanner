@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
 import { ApiError } from '@/lib/api'
-import type { EventData } from '@/lib/types'
+import type { EventData, PotluckEvent, PotluckEventSummary } from '@/lib/types'
 
 // Live updates via short polling — deliberately simpler than websockets and
 // plenty for a ~20-friend potluck (same decision as v1).
@@ -81,16 +81,38 @@ export function useSetGuestCount(slug: string) {
   })
 }
 
-export function useDeleteEvent(onSuccess: () => void) {
+export function useDeleteEvent({ id, slug }: PotluckEvent, onSuccess: () => void) {
+  const queryClient = useQueryClient()
   const invalidate = useInvalidate(['my-events'])
   return useMutation({
-    mutationFn: api.deleteEvent,
+    mutationFn: () => api.deleteEvent(id),
     onSuccess: () => {
+      // Off the dashboard at once, rather than when the refresh comes back.
+      queryClient.setQueryData<PotluckEventSummary[]>(['my-events'], (events) =>
+        events?.filter((event) => event.id !== id),
+      )
       invalidate()
-      toast.success('Potluck deleted')
+      toast.success('Potluck deleted. You can restore it for 2 weeks.')
       onSuccess()
+      queryClient.removeQueries({ queryKey: ['event', slug] })
     },
     onError,
+  })
+}
+
+/** Under the `my-events` key, so whatever refreshes the dashboard or clears it
+ *  on signing out does the same here. */
+export function useDeletedEvents() {
+  return useQuery({ queryKey: ['my-events', 'deleted'], queryFn: api.deletedEvents })
+}
+
+export function useRestoreEvent() {
+  const invalidate = useInvalidate(['my-events'], ['event'])
+  return useMutation({
+    mutationFn: api.restoreEvent,
+    onSuccess: (event) => toast.success(`${event.name} is back, with the same link`),
+    onError,
+    onSettled: invalidate,
   })
 }
 

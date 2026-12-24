@@ -1,6 +1,8 @@
 import { KeyRound, Link2, Loader2, LogOut, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { DeletedEvents } from '@/components/deleted-events'
 import { DishPrint } from '@/components/dish-print'
+import { EditEventDialog } from '@/components/edit-event-dialog'
 import { EmptyState } from '@/components/empty-state'
 import { EventFormDialog } from '@/components/event-form-dialog'
 import { Header } from '@/components/header'
@@ -16,7 +18,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth, useChangePassword, useSignOut } from '@/hooks/use-auth'
-import { useCreateEvent, useMyEvents, useUpdateEvent } from '@/hooks/use-potluck'
+import { useCreateEvent, useMyEvents } from '@/hooks/use-potluck'
 import { useTitle } from '@/hooks/use-title'
 import { coveragePercent } from '@/lib/coverage'
 import { Link, navigate } from '@/lib/router'
@@ -93,7 +95,6 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 function EventCard({ event }: { event: PotluckEventSummary }) {
   const coverage = coveragePercent(event.plates, event.guestCount)
   const [editOpen, setEditOpen] = useState(false)
-  const updateEvent = useUpdateEvent(event.slug)
 
   return (
     <div
@@ -158,15 +159,7 @@ function EventCard({ event }: { event: PotluckEventSummary }) {
         </Button>
       </div>
 
-      <EventFormDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        event={event}
-        pending={updateEvent.isPending}
-        onSubmit={(input) =>
-          updateEvent.mutate({ id: event.id, input }, { onSuccess: () => setEditOpen(false) })
-        }
-      />
+      <EditEventDialog event={event} open={editOpen} onOpenChange={setEditOpen} />
     </div>
   )
 }
@@ -262,6 +255,8 @@ export default function DashboardPage() {
             ))}
           </div>
         )}
+
+        {!events.isPending && <DeletedEvents />}
       </main>
 
       <EventFormDialog

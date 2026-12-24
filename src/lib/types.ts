@@ -53,6 +53,13 @@ export interface PotluckEventSummary extends PotluckEvent {
   unclaimedCount: number
 }
 
+/** A deleted potluck, which its host can restore until `purgeAt`. */
+export interface DeletedEvent extends PotluckEvent {
+  /** Timestamp after which it is gone for good. */
+  purgeAt: string
+  dishes: Pick<Dish, 'id' | 'name' | 'servings' | 'broughtBy'>[]
+}
+
 export interface Dish {
   id: string
   name: string
