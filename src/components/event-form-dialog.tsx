@@ -1,3 +1,4 @@
+import { CalendarDays, Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AddressInput } from '@/components/address-input'
 import { Button } from '@/components/ui/button'
@@ -13,8 +14,23 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import type { EventInput } from '@/lib/api'
+import { detectOs } from '@/lib/device'
 import { LOCATION_MAX } from '@/lib/geocode'
 import type { PotluckEvent } from '@/lib/types'
+
+/** A date or time box. iPhones show nothing at all in an empty one, so it gets
+ *  the icon that other browsers already draw. */
+function PickerInput(props: React.ComponentProps<typeof Input> & { type: 'date' | 'time' }) {
+  const Icon = props.type === 'date' ? CalendarDays : Clock
+  return (
+    <div className="relative min-w-0">
+      <Input {...props} />
+      {props.value === '' && detectOs() === 'ios' && (
+        <Icon className="text-muted-foreground pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2" />
+      )}
+    </div>
+  )
+}
 
 interface EventFormDialogProps {
   open: boolean
@@ -28,6 +44,7 @@ interface EventFormDialogProps {
 export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }: EventFormDialogProps) {
   const [name, setName] = useState('')
   const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
   const [guests, setGuests] = useState('20')
@@ -35,6 +52,8 @@ export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }
   // than the whole dialog (see AddressInput.onOpenChange).
   const [addressListOpen, setAddressListOpen] = useState(false)
 
+  // Filled in on opening and then left alone: potlucks refresh themselves every
+  // few seconds, and that must never wipe what the host is typing.
   useEffect(() => {
     if (open) {
       // Reset with the rest of the form: a stale `true` here would keep
@@ -42,11 +61,12 @@ export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }
       setAddressListOpen(false)
       setName(event?.name ?? '')
       setDate(event?.date ?? '')
+      setTime(event?.time ?? '')
       setLocation(event?.location ?? '')
       setDescription(event?.description ?? '')
       setGuests(String(event?.guestCount ?? 20))
     }
-  }, [open, event])
+  }, [open])
 
   const guestsNum = Number.parseInt(guests, 10)
   const valid =
@@ -58,6 +78,7 @@ export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }
     onSubmit({
       name: name.trim(),
       date: date === '' ? null : date,
+      time: time === '' ? null : time,
       location: location.trim() === '' ? null : location.trim(),
       description: description.trim() === '' ? null : description.trim(),
       guestCount: guestsNum,
@@ -75,7 +96,7 @@ export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }
           <DialogTitle>{event ? 'Edit potluck' : 'New potluck'}</DialogTitle>
           <DialogDescription>
             {event
-              ? 'Update the details below — guests see changes live.'
+              ? 'Guests see changes right away, and the link you shared stays the same.'
               : 'Name it, guess the headcount, and you will get a link to share.'}
           </DialogDescription>
         </DialogHeader>
@@ -92,27 +113,25 @@ export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-x-3 gap-y-4 min-[360px]:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="event-date">Date (optional)</Label>
-              <Input
+              <PickerInput
                 id="event-date"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
+                // A time on its own says nothing; the browser asks for the date.
+                required={time !== ''}
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="event-guests">Guests expected</Label>
-              <Input
-                id="event-guests"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={9999}
-                value={guests}
-                onChange={(e) => setGuests(e.target.value)}
-                required
+              <Label htmlFor="event-time">Time (optional)</Label>
+              <PickerInput
+                id="event-time"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
               />
             </div>
           </div>
@@ -125,6 +144,19 @@ export function EventFormDialog({ open, onOpenChange, event, pending, onSubmit }
               onOpenChange={setAddressListOpen}
               placeholder="Start typing an address…"
               maxLength={LOCATION_MAX}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="event-guests">Guests expected</Label>
+            <Input
+              id="event-guests"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={9999}
+              value={guests}
+              onChange={(e) => setGuests(e.target.value)}
+              required
             />
           </div>
           <div className="grid gap-2">

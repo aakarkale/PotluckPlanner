@@ -6,6 +6,7 @@ import { directionsUrl } from '@/lib/calendar'
 import { detectOs } from '@/lib/device'
 import { eventUrl, formatEventDate } from '@/lib/share'
 import type { PotluckEvent } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 const UNDERLINE = 'underline decoration-1 underline-offset-4'
 
@@ -56,11 +57,13 @@ export function EventCover({ event, children }: { event: PotluckEvent; children?
                 <button
                   type="button"
                   onClick={() => setOpen(true)}
-                  className="focus-visible:after:ring-primary-foreground flex cursor-pointer flex-wrap items-center gap-x-2 text-left outline-none after:absolute after:inset-0 after:rounded-[14px] focus-visible:after:ring-4 focus-visible:after:ring-inset"
+                  className="focus-visible:after:ring-primary-foreground flex cursor-pointer items-start gap-2 text-left outline-none after:absolute after:inset-0 after:rounded-[14px] focus-visible:after:ring-4 focus-visible:after:ring-inset"
                 >
-                  <CalendarPlus className="size-4 shrink-0" />
-                  {formatEventDate(date)}
-                  <span className={UNDERLINE}>Add to calendar</span>
+                  <CalendarPlus className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    <span className="mr-2">{formatEventDate(date, event.time)}</span>{' '}
+                    <span className={cn(UNDERLINE, 'whitespace-nowrap')}>Add to calendar</span>
+                  </span>
                 </button>
               )}
               {event.location && <Directions location={event.location} />}

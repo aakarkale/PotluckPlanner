@@ -38,6 +38,7 @@ import { ApiError } from '@/lib/api'
 import { Link, navigate } from '@/lib/router'
 import { copyEventLink } from '@/lib/share'
 import type { PotluckEvent } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 function EventNotFound() {
   return (
@@ -71,11 +72,12 @@ function HostControls({ event }: { event: PotluckEvent }) {
       <Button
         variant="ghost"
         size="icon"
-        className={ON_INK}
+        className={cn(ON_INK, 'w-auto px-3')}
         aria-label="Edit potluck details"
         onClick={() => setEditOpen(true)}
       >
         <Pencil className="size-4" />
+        Edit
       </Button>
       <Button
         variant="ghost"

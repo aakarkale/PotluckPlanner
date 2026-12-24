@@ -40,7 +40,11 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 }
 
 let token: string
-const createEvent = async (name: string, date: string | null = '2099-07-04'): Promise<string> => {
+const createEvent = async (
+  name: string,
+  date: string | null = '2099-07-04',
+  time: string | null = null,
+): Promise<string> => {
   const event = await rpc<{ slug: string }>('create_event', {
     p_token: token,
     p_name: name,
@@ -48,6 +52,7 @@ const createEvent = async (name: string, date: string | null = '2099-07-04'): Pr
     p_location: '14 Secret Garden Lane',
     p_description: 'Gate code 4321',
     p_guest_count: 12,
+    p_time: time,
   })
   return event.slug
 }
@@ -93,6 +98,17 @@ test('an event link introduces the event and keeps the rest private', async () =
   }
 })
 
+test('a start time is on the card, and changing it makes a new one', async () => {
+  const slug = await createEvent('Taco Tuesday', '2099-09-23', '22:30')
+  const before = (await page(`/p/${slug}`)).html
+  expect(tag(before, 'og:description')).toMatch(/^Wed, Sep 23, 10:30 PM\. /)
+  const [event] = await rpc<{ id: string }[]>('my_events', { p_token: token })
+  await rpc('update_event', { p_event_id: event.id, p_token: token, p_time: '18:00' })
+  const after = (await page(`/p/${slug}`)).html
+  expect(tag(after, 'og:description')).toMatch(/^Wed, Sep 23, 6:00 PM\. /)
+  expect(tag(after, 'og:image')).not.toBe(tag(before, 'og:image'))
+})
+
 test('Slack and Discord get the moving picture, everyone else a still and a film', async () => {
   const slack = await page('/', SLACK)
   expect(tag(slack.html, 'og:image')).toContain('/card.gif')
@@ -119,8 +135,12 @@ test('the still is a full-size picture WhatsApp will accept', async () => {
 test('words stay clear of the sides, which some apps trim', async ({ page: browser }) => {
   // The longest line of a date, and a title that fills both of its lines.
   const slug = await createEvent('Neighbourhood get-together, bring a chair and an umbrella', '2099-09-23')
+  const timed = await createEvent('Friendsgiving', '2099-09-23', '22:30')
   await browser.goto('/favicon.svg')
-  for (const url of ['/card.png', tag((await page(`/p/${slug}`)).html, 'og:image')!]) {
+  const pictures = await Promise.all(
+    [slug, timed].map(async (s) => tag((await page(`/p/${s}`)).html, 'og:image')!),
+  )
+  for (const url of ['/card.png', ...pictures]) {
     const file = Buffer.from(await (await card(url)).arrayBuffer())
     const inked = await browser.evaluate(async (base64) => {
       const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))

@@ -22,13 +22,15 @@ export async function copyEventLink(slug: string) {
   }
 }
 
-/** YYYY-MM-DD → "Sat, Aug 15, 2026" (parsed as local time, not UTC). */
-export function formatEventDate(iso: string): string {
-  const date = new Date(`${iso}T00:00:00`)
+/** "Sat, Aug 15, 2026", or "Sat, Aug 15, 2026, 6:00 PM" with a time. It is the
+ *  time where the potluck is, so nobody's time zone may shift it. */
+export function formatEventDate(date: string, time?: string | null): string {
   return new Intl.DateTimeFormat(undefined, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-  }).format(date)
+    ...(time && { hour: 'numeric', minute: '2-digit' }),
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T${time || '00:00'}Z`))
 }

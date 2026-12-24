@@ -5,7 +5,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { address } from './address'
-import { EDITION, formatLongDate, isPast, sharedEvent, version } from './event'
+import { EDITION, formatWhen, isPast, sharedEvent, version } from './event'
 import { FORMATS, type Format } from './formats'
 
 /** Apps given the animated picture. Everyone else gets a still, plus a film
@@ -36,7 +36,7 @@ async function previewFor(slug: string | null): Promise<Preview> {
   const event = slug ? await sharedEvent(slug) : null
   if (!event) return { ...HOUSE, unlisted: slug !== null }
 
-  const when = event.date ? `${formatLongDate(event.date)}. ` : ''
+  const when = event.date ? `${formatWhen(event)}. ` : ''
   const over = event.date !== null && isPast(event.date)
   return {
     title: event.name,
