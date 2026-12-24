@@ -4,7 +4,7 @@ import { PlateDots } from '@/components/plate-dots'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSetGuestCount } from '@/hooks/use-potluck'
-import { coveragePercent, plateServings, plateSummary } from '@/lib/coverage'
+import { coveragePercent, platesOf, plateSummary } from '@/lib/coverage'
 import { CATEGORIES, CATEGORY_PLURAL_LABELS, type Dish, type PotluckEvent } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -35,7 +35,7 @@ export function OverviewView({ event, dishes }: OverviewViewProps) {
   const totalItems = dishes.length
   const totalServings = dishes.reduce((sum, d) => sum + d.servings, 0)
   const { guestCount } = event
-  const coverage = coveragePercent(plateServings(dishes, guestCount), totalItems, guestCount)
+  const coverage = coveragePercent(platesOf(dishes, guestCount), guestCount)
 
   const startEditing = () => {
     setDraft(String(guestCount))

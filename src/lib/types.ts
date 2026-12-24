@@ -1,3 +1,5 @@
+import type { Plates } from './coverage'
+
 export const CATEGORIES = ['appetizer', 'main', 'side', 'dessert', 'drink', 'other'] as const
 
 export type Category = (typeof CATEGORIES)[number]
@@ -45,8 +47,7 @@ export interface PotluckEvent {
 export interface PotluckEventSummary extends PotluckEvent {
   dishCount: number
   totalServings: number
-  /** Servings that reach a plate: at most one of each dish per guest. */
-  plateServings: number
+  plates: Plates
   unclaimedCount: number
 }
 

@@ -24,7 +24,7 @@ Postgres — SECURITY DEFINER functions are the API
 There is no application server for the app itself. Every operation — sign up/in/out, create and
 manage events, add/claim/edit/delete dishes — is a Postgres function defined
 in `supabase/migrations/` (the current contract is `0002_platform.sql`,
-with `potluck_my_events` replaced by `0003_plate_coverage.sql`).
+with `potluck_my_events` replaced by `0004_coverage_by_kind.sql`).
 
 ### Auth model (deliberate, documented)
 
@@ -66,10 +66,17 @@ ids. Convenience-grade, not adversary-safe — by design.
 
 Measured from one guest's seat: how much of the menu can land on their plate. A
 plate takes one serving of each dish, so for 12 guests a dish that serves 5
-counts 5, and a dish that serves 40 counts 12. Coverage is those servings over
-dishes x guests, and it never passes 100%. Spare pancakes do not make up for
-missing hot chocolate. The rule is in `src/lib/coverage.ts`; the dashboard gets
-the same sum from the database as `plateServings`.
+counts 5, and a dish that serves 40 counts 12. Spare pancakes do not make up for
+missing hot chocolate.
+
+Running out of a main hurts more than running out of a drink, so each dish is
+weighted by kind: main 4, appetizer and side 3, dessert 2, drink and other 1.
+Coverage is the weighted servings that reach a plate over the weighted servings
+it would take for everyone to have everything, so it never passes 100%.
+
+The rule and the weights are in `src/lib/coverage.ts` and nowhere else. For the
+dashboard the database only counts dishes and servings per kind (`plates`), so
+changing a weight needs no migration.
 
 ### Address suggestions (keyless, optional)
 
@@ -182,7 +189,7 @@ so that `/` goes through those rewrites too instead of being served directly.
 ## Where things live
 
 - Database schema + entire API: `supabase/migrations/0002_platform.sql`, plus
-  `0003_plate_coverage.sql`
+  `0004_coverage_by_kind.sql`
 - Link previews: `previews/` (functions in `api/`, routing in `vercel.json`)
 - RPC client: `src/lib/rpc.ts` (tiny fetch wrapper — no SDK), `src/lib/api.ts`
 - Router: `src/lib/router.tsx`; identity/session: `src/lib/identity.ts`
