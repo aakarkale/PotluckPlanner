@@ -3,9 +3,9 @@
 // printed as a table of dishes. The scroll position only changes two uniforms,
 // so tens of thousands of dots cost a phone almost nothing per frame.
 //
-// The special, the dish in the biggest blob, is a second set of dots. Every
-// dish is screened on the same grid there, so one turns into the next by
-// resizing dots where they stand.
+// The special and its side, the dishes in the first two blobs, are dots of their
+// own. Every dish is screened on the same grid there, so one turns into the next
+// by resizing dots where they stand.
 //
 // Two passes. The first writes ink coverage, one channel per plate, blended
 // with MAX so same-ink dots merge instead of darkening each other. The second
@@ -33,20 +33,25 @@ export interface Blob {
 export interface Composition {
   width: number
   height: number
-  /** The first one is the biggest, and holds the special. */
+  /** The first two hold the special and its side. */
   blobs: Blob[]
-  special: DishKind
+  dishes: [special: DishKind, side: DishKind]
   hero: Placed
   table: Placed[]
+}
+
+export interface Serving {
+  /** The first dish arriving on its blob. */
+  open: number
+  /** The dish before to the dish now. */
+  turn: number
 }
 
 export interface Progress {
   /** Blobs growing in on load. */
   intro: number
-  /** The first special arriving on its blob. */
-  open: number
-  /** The special before to the special now. */
-  turn: number
+  /** The special, then its side. */
+  servings: [Serving, Serving]
   /** Loose ink to one dish. */
   gather: number
   /** One dish to the full table. */
@@ -113,7 +118,7 @@ void main() {
   place(at, r, traits.y);
 }`
 
-const SPECIAL_VERTEX = `#version 300 es
+const DISH_VERTEX = `#version 300 es
 ${PLACE}
 in vec2 spot;
 in vec4 traits; // radius before, radius now, distance from the middle, plate
@@ -141,7 +146,7 @@ void main() {
   float cover = clamp(radius + 0.5 - length(offset), 0.0, 1.0);
   ink = plate < 0.5 ? vec4(cover, 0.0, 0.0, 1.0)
     : plate < 1.5 ? vec4(0.0, cover, 0.0, 1.0)
-    // Clears the ink under the special, back to bare paper.
+    // Clears the ink under a dish, back to bare paper.
     : vec4(1.0 - cover, 1.0 - cover, 0.0, 1.0);
 }`
 
@@ -301,13 +306,13 @@ function compose(composition: Composition, dark: boolean): Float32Array {
   return new Float32Array(out)
 }
 
-/** Width of the special's artwork for a blob of radius 1. */
+/** Width of a dish's artwork for a blob of radius 1. */
 const ARTWORK = 1.76
-const SPECIAL_FLOATS = 6
+const DISH_FLOATS = 6
 
-/** Dots for the special, centred on 0,0: the ink it clears away, then its own
- *  two plates. `before` is the last one served at the same size, which this one
- *  grows out of. */
+/** Dots for a dish on a blob, centred on 0,0: the ink it clears away, then its
+ *  own two plates. `before` is the last one served at the same size, which this
+ *  one grows out of. */
 function plateUp(kind: DishKind, radius: number, dark: boolean, before?: Float32Array): Float32Array {
   const size = Math.round(radius * ARTWORK)
   const pitch = Math.max(2.7, size / 92)
@@ -348,8 +353,8 @@ function plateUp(kind: DishKind, radius: number, dark: boolean, before?: Float32
 export interface Press {
   /** Rebuild every dot for a new size, layout, or paper colour. */
   load: (composition: Composition, paper: Paper) => void
-  /** Put the next special on. `turn` runs from the one before to this one. */
-  serve: (kind: DishKind) => void
+  /** Put the next dish on a blob. `turn` runs from the one before to this one. */
+  serve: (blob: 0 | 1, kind: DishKind) => void
   draw: (progress: Progress) => void
   destroy: () => void
 }
@@ -360,11 +365,11 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
   if (!gl) return null
 
   let dotProgram: WebGLProgram
-  let specialProgram: WebGLProgram
+  let dishProgram: WebGLProgram
   let paperProgram: WebGLProgram
   try {
     dotProgram = compile(gl, DOT_VERTEX, DOT_FRAGMENT)
-    specialProgram = compile(gl, SPECIAL_VERTEX, DOT_FRAGMENT)
+    dishProgram = compile(gl, DISH_VERTEX, DOT_FRAGMENT)
     paperProgram = compile(gl, PAPER_VERTEX, PAPER_FRAGMENT)
   } catch {
     return null
@@ -388,23 +393,26 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
     gl.vertexAttribDivisor(location, 1)
   })
 
-  const special = gl.createBuffer()
-  const specialLayout = gl.createVertexArray()
-  gl.bindVertexArray(specialLayout)
-  gl.bindBuffer(gl.ARRAY_BUFFER, corners)
-  const specialCorner = gl.getAttribLocation(specialProgram, 'corner')
-  gl.enableVertexAttribArray(specialCorner)
-  gl.vertexAttribPointer(specialCorner, 2, gl.FLOAT, false, 0, 0)
-  gl.bindBuffer(gl.ARRAY_BUFFER, special)
-  for (const [name, length, start] of [
-    ['spot', 2, 0],
-    ['traits', 4, 2],
-  ] as const) {
-    const location = gl.getAttribLocation(specialProgram, name)
-    gl.enableVertexAttribArray(location)
-    gl.vertexAttribPointer(location, length, gl.FLOAT, false, SPECIAL_FLOATS * 4, start * 4)
-    gl.vertexAttribDivisor(location, 1)
-  }
+  const plated = [0, 1].map(() => {
+    const buffer = gl.createBuffer()
+    const layout = gl.createVertexArray()
+    gl.bindVertexArray(layout)
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners)
+    const dishCorner = gl.getAttribLocation(dishProgram, 'corner')
+    gl.enableVertexAttribArray(dishCorner)
+    gl.vertexAttribPointer(dishCorner, 2, gl.FLOAT, false, 0, 0)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    for (const [name, length, start] of [
+      ['spot', 2, 0],
+      ['traits', 4, 2],
+    ] as const) {
+      const location = gl.getAttribLocation(dishProgram, name)
+      gl.enableVertexAttribArray(location)
+      gl.vertexAttribPointer(location, length, gl.FLOAT, false, DISH_FLOATS * 4, start * 4)
+      gl.vertexAttribDivisor(location, 1)
+    }
+    return { buffer, layout, x: 0, y: 0, r: 0, served: new Float32Array() as Float32Array }
+  })
 
   const paperLayout = gl.createVertexArray()
   gl.bindVertexArray(paperLayout)
@@ -420,11 +428,11 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
     view: at(dotProgram, 'view'),
     progress: at(dotProgram, 'progress'),
     density: at(dotProgram, 'density'),
-    specialView: at(specialProgram, 'view'),
-    specialProgress: at(specialProgram, 'progress'),
-    specialDensity: at(specialProgram, 'density'),
-    middle: at(specialProgram, 'middle'),
-    clearing: at(specialProgram, 'clearing'),
+    dishView: at(dishProgram, 'view'),
+    dishProgress: at(dishProgram, 'progress'),
+    dishDensity: at(dishProgram, 'density'),
+    middle: at(dishProgram, 'middle'),
+    clearing: at(dishProgram, 'clearing'),
     paper: at(paperProgram, 'paper'),
     blue: at(paperProgram, 'blue'),
     tomato: at(paperProgram, 'tomato'),
@@ -434,13 +442,12 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
   let count = 0
   let density = 1
   let inks: Paper = 'light'
-  let cloth = { x: 0, y: 0, r: 0 }
-  let served: Float32Array = new Float32Array()
 
-  const plateSpecial = (kind: DishKind, before?: Float32Array) => {
-    served = plateUp(kind, cloth.r, inks === 'dark', before)
-    gl.bindBuffer(gl.ARRAY_BUFFER, special)
-    gl.bufferData(gl.ARRAY_BUFFER, served, gl.DYNAMIC_DRAW)
+  const serve = (blob: number, kind: DishKind, before?: Float32Array) => {
+    const dish = plated[blob]
+    dish.served = plateUp(kind, dish.r, inks === 'dark', before)
+    gl.bindBuffer(gl.ARRAY_BUFFER, dish.buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, dish.served, gl.DYNAMIC_DRAW)
   }
 
   return {
@@ -466,11 +473,14 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
       gl.bindBuffer(gl.ARRAY_BUFFER, dots)
       gl.bufferData(gl.ARRAY_BUFFER, instances, gl.STATIC_DRAW)
 
-      cloth = composition.blobs[0]
-      plateSpecial(composition.special)
+      composition.dishes.forEach((kind, i) => {
+        const { x, y, r } = composition.blobs[i]
+        Object.assign(plated[i], { x, y, r })
+        serve(i, kind)
+      })
     },
 
-    serve: (kind) => plateSpecial(kind, served),
+    serve: (blob, kind) => serve(blob, kind, plated[blob].served),
 
     draw(progress) {
       gl.viewport(0, 0, canvas.width, canvas.height)
@@ -487,17 +497,20 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
       gl.bindVertexArray(dotLayout)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
 
-      gl.useProgram(specialProgram)
-      gl.uniform2f(uniforms.specialView, canvas.width, canvas.height)
-      gl.uniform3f(uniforms.specialProgress, progress.open, progress.turn, progress.gather)
-      gl.uniform1f(uniforms.specialDensity, density)
-      gl.uniform2f(uniforms.middle, cloth.x, cloth.y)
-      gl.bindVertexArray(specialLayout)
-      for (const clearing of [1, 0]) {
-        gl.blendEquation(clearing ? gl.MIN : gl.MAX)
-        gl.uniform1f(uniforms.clearing, clearing)
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, served.length / SPECIAL_FLOATS)
-      }
+      gl.useProgram(dishProgram)
+      gl.uniform2f(uniforms.dishView, canvas.width, canvas.height)
+      gl.uniform1f(uniforms.dishDensity, density)
+      plated.forEach((dish, i) => {
+        const { open, turn } = progress.servings[i]
+        gl.uniform3f(uniforms.dishProgress, open, turn, progress.gather)
+        gl.uniform2f(uniforms.middle, dish.x, dish.y)
+        gl.bindVertexArray(dish.layout)
+        for (const clearing of [1, 0]) {
+          gl.blendEquation(clearing ? gl.MIN : gl.MAX)
+          gl.uniform1f(uniforms.clearing, clearing)
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dish.served.length / DISH_FLOATS)
+        }
+      })
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.disable(gl.BLEND)
@@ -514,14 +527,16 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
     destroy() {
       gl.deleteBuffer(corners)
       gl.deleteBuffer(dots)
-      gl.deleteBuffer(special)
       gl.deleteVertexArray(dotLayout)
-      gl.deleteVertexArray(specialLayout)
+      for (const { buffer, layout } of plated) {
+        gl.deleteBuffer(buffer)
+        gl.deleteVertexArray(layout)
+      }
       gl.deleteVertexArray(paperLayout)
       gl.deleteTexture(plates)
       gl.deleteFramebuffer(target)
       gl.deleteProgram(dotProgram)
-      gl.deleteProgram(specialProgram)
+      gl.deleteProgram(dishProgram)
       gl.deleteProgram(paperProgram)
     },
   }

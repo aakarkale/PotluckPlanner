@@ -95,20 +95,27 @@ test.describe('landing page', () => {
     await expect(scene.getByRole('link', { name: 'Host a potluck' })).toBeHidden()
   })
 
-  test('dishes take turns in the big circle, and every visit starts with a new one', async ({
+  test('dishes take turns in two circles, and every visit starts with new ones', async ({
     page,
   }) => {
-    const circle = page.locator('canvas[data-special]')
-    const dish = () => circle.getAttribute('data-special')
+    const circles = page.locator('canvas[data-special]')
+    const orange = async () => (await circles.getAttribute('data-special'))!
+    const white = async () => (await circles.getAttribute('data-side'))!
+    const differ = async () => expect(await orange()).not.toBe(await white())
     await page.goto('/')
-    const first = (await dish())!
-    await expect(circle).not.toHaveAttribute('data-special', first, { timeout: 8000 })
-    const second = (await dish())!
-    await expect(circle).not.toHaveAttribute('data-special', second, { timeout: 8000 })
+    for (let turn = 0; turn < 2; turn++) {
+      const [first, second] = [await orange(), await white()]
+      await differ()
+      await expect(circles).not.toHaveAttribute('data-special', first, { timeout: 8000 })
+      await differ()
+      await expect(circles).not.toHaveAttribute('data-side', second, { timeout: 8000 })
+      await differ()
+    }
 
-    const third = (await dish())!
+    const [first, second] = [await orange(), await white()]
     await page.reload()
-    expect(await dish()).not.toBe(third)
+    expect(await orange()).not.toBe(first)
+    expect(await white()).not.toBe(second)
   })
 
   test('tells the same story without motion when asked to', async ({ page }) => {
