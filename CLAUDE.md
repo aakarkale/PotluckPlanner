@@ -73,11 +73,14 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
   on demand; guests on `/p/<slug>` must never download it (tested). Everything
   there needs a still version for `prefers-reduced-motion`. App screens get
   small, quick transitions and nothing more.
-- The hero's biggest circle holds "the special" (`landing/specials.ts`): another
-  dish every five seconds and on every visit, except in the still version, where
-  it only changes between visits. Never the potato salad, which the headline asks
+- The hero's biggest circle holds "the special" (`landing/specials.ts`) and the
+  one next to it "the side", never the same dish. Each changes every five seconds,
+  by turns, and on every visit. The still version has only the special, and it
+  only changes between visits. Never the potato salad, which the headline asks
   about and the scroll answers. Every dish is screened on the same dot grid
-  (`plateUp` in `press.ts`) so one can turn into the next.
+  (`plateUp` in `press.ts`) so one can turn into the next. The two circles are
+  the first two in `WIDE_BLOBS` and `TALL_BLOBS`; keep the side's plate clear of
+  the special's circle when moving them.
 - The occasions accordion (`landing/occasions.tsx`) plays without hovering, on
   purpose: pictures take turns when side by side, and open with the scroll when
   stacked. No pause buttons on the landing page: the owner asked for them to go.

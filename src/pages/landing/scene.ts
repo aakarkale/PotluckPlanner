@@ -7,7 +7,7 @@ import Lenis from 'lenis'
 import type { DishKind } from '@/print/dishes'
 import type { Paper } from '@/print/inks'
 import { type Blob, type Composition, createPress, type Progress } from './press'
-import { nextSpecial } from './specials'
+import { nextSpecial, sideFor } from './specials'
 import { SEATS } from './table'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -22,7 +22,7 @@ export interface SceneElements {
   openSeat: HTMLElement
 }
 
-/** Seconds each special stays on. */
+/** Seconds each dish stays on. The special and its side change by turns. */
 const TURN = 5
 
 export interface Scene {
@@ -35,11 +35,12 @@ const isWide = () => window.matchMedia('(min-width: 860px) and (min-aspect-ratio
 
 /** [x, y, radius, plate] in fractions of the view; radius of its short side.
  *  Kept clear of the headline: right of it when wide, below it when tall.
- *  The first and biggest holds the special. */
+ *  The first two hold the special and its side, and are placed so the side's
+ *  plate never reaches the special's circle. */
 const WIDE_BLOBS: [number, number, number, 0 | 1][] = [
   [0.79, 0.45, 0.27, 1],
+  [0.64, 0.78, 0.15, 0],
   [0.94, 0.66, 0.22, 0],
-  [0.66, 0.74, 0.15, 0],
   [0.62, 0.3, 0.085, 0],
   [0.93, 0.2, 0.12, 0],
   [0.8, 0.88, 0.12, 1],
@@ -52,7 +53,7 @@ const WIDE_BLOBS: [number, number, number, 0 | 1][] = [
 ]
 const TALL_BLOBS: [number, number, number, 0 | 1][] = [
   [0.7, 0.8, 0.3, 1],
-  [0.24, 0.92, 0.27, 0],
+  [0.21, 0.9, 0.26, 0],
   [1, 0.97, 0.2, 0],
   [0.94, 0.665, 0.09, 0],
   [0.1, 0.735, 0.075, 1],
@@ -61,7 +62,7 @@ const TALL_BLOBS: [number, number, number, 0 | 1][] = [
   [0.03, 0.83, 0.04, 0],
 ]
 
-function layout(width: number, height: number, special: DishKind) {
+function layout(width: number, height: number, dishes: Composition['dishes']) {
   const wide = isWide()
   const short = Math.min(width, height)
   const blobs: Blob[] = (wide ? WIDE_BLOBS : TALL_BLOBS).map(([x, y, r, plate]) => ({
@@ -90,7 +91,7 @@ function layout(width: number, height: number, special: DishKind) {
   const table = SEATS.flatMap((seat, i) =>
     seat.kind ? [{ kind: seat.kind as DishKind, ...seats[i], size }] : [],
   )
-  return { composition: { width, height, blobs, special, hero, table }, seats, size }
+  return { composition: { width, height, blobs, dishes, hero, table }, seats, size }
 }
 
 /** `onLost` fires if the phone reclaims the GPU; the caller starts over. */
@@ -103,15 +104,29 @@ export function createScene(
   if (!press) return null
 
   let paper = initialPaper
-  let special = nextSpecial()
-  const progress: Progress = { intro: 0, open: 0, turn: 1, gather: 0, spread: 0 }
+  const first = nextSpecial()
+  const dishes: Composition['dishes'] = [first, sideFor(first)]
+  const progress: Progress = {
+    intro: 0,
+    servings: [
+      { open: 0, turn: 1 },
+      { open: 0, turn: 1 },
+    ],
+    gather: 0,
+    spread: 0,
+  }
   const draw = () => press.draw(progress)
+
+  const nameDishes = () => {
+    elements.canvas.dataset.special = dishes[0]
+    elements.canvas.dataset.side = dishes[1]
+  }
 
   const arrange = () => {
     const { clientWidth: width, clientHeight: height } = elements.canvas
-    const { composition, seats, size } = layout(width, height, special)
+    const { composition, seats, size } = layout(width, height, dishes)
     press.load(composition, paper)
-    elements.canvas.dataset.special = special
+    nameDishes()
     elements.labels.forEach((label, i) => {
       label.style.left = `${seats[i].x}px`
       label.style.top = `${seats[i].y + size / 2 + 2}px`
@@ -128,22 +143,36 @@ export function createScene(
 
   const context = gsap.context(() => {
     gsap.to(progress, { intro: 1, duration: 1.1, ease: 'none', onUpdate: draw })
-    gsap.to(progress, { open: 1, duration: 0.8, delay: 0.5, ease: 'none', onUpdate: draw })
 
-    const change = gsap.fromTo(
-      progress,
-      { turn: 0 },
-      { turn: 1, duration: 0.9, ease: 'none', paused: true, immediateRender: false, onUpdate: draw },
-    )
-    const turns = gsap.delayedCall(TURN, () => {
+    const servings = progress.servings.map((serving, i) => {
+      gsap.to(serving, {
+        open: 1,
+        duration: 0.8,
+        delay: 0.5 + i * 0.25,
+        ease: 'none',
+        onUpdate: draw,
+      })
+      return gsap.fromTo(
+        serving,
+        { turn: 0 },
+        { turn: 1, duration: 0.9, ease: 'none', paused: true, immediateRender: false, onUpdate: draw },
+      )
+    })
+    const serve = (blob: 0 | 1, kind: DishKind) => {
+      dishes[blob] = kind
+      press.serve(blob, kind)
+      nameDishes()
+      servings[blob].restart()
+    }
+
+    const side = gsap.delayedCall(TURN / 2, () => serve(1, sideFor(dishes[0]))).pause()
+    const special = gsap.delayedCall(TURN, () => {
       // Once the scroll has taken the ink away there is nothing to change.
       if (progress.gather === 0) {
-        special = nextSpecial()
-        press.serve(special)
-        elements.canvas.dataset.special = special
-        change.restart()
+        serve(0, nextSpecial())
+        side.restart(true)
       }
-      turns.restart(true)
+      special.restart(true)
     })
 
     gsap

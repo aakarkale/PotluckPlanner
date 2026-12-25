@@ -181,8 +181,9 @@ theme is the same book on blue paper.
   dish, then a full table (WebGL2, driven by GSAP and Lenis). It is a separate
   download that guests never pay for, and there is a still version for people
   who prefer reduced motion or whose browser lacks WebGL2. Before the scroll,
-  the biggest circle holds a dish that changes every five seconds and on every
-  visit (`src/pages/landing/specials.ts`).
+  the biggest circle and the one next to it each hold a dish. Both change every
+  five seconds and on every visit, and they never show the same one
+  (`src/pages/landing/specials.ts`).
 - **Type** is Caprasimo and Figtree, self-hosted under the SIL Open Font
   License (`src/assets/fonts/`).
 

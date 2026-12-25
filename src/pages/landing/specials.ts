@@ -1,4 +1,5 @@
-// Today's special: the dish on show in the hero's biggest circle.
+// Today's special, the dish on show in the hero's biggest circle, and the side
+// that goes with it in the circle next to it.
 
 import type { DishKind } from '@/print/dishes'
 
@@ -46,4 +47,11 @@ export function nextSpecial(): DishKind {
     // As above.
   }
   return next
+}
+
+/** What goes next to a special: the dish half the menu away, so the two circles
+ *  never show the same one, and each gets round to all of them. */
+export function sideFor(special: DishKind): DishKind {
+  const at = SPECIALS.indexOf(special) + Math.floor(SPECIALS.length / 2)
+  return SPECIALS[at % SPECIALS.length]
 }
