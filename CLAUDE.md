@@ -73,9 +73,15 @@ link-preview functions (`previews/`, `api/`). See README.md for architecture.
   on demand; guests on `/p/<slug>` must never download it (tested). Everything
   there needs a still version for `prefers-reduced-motion`. App screens get
   small, quick transitions and nothing more.
+- The hero's biggest circle holds "the special" (`landing/specials.ts`): another
+  dish every five seconds and on every visit, except in the still version, where
+  it only changes between visits. Never the potato salad, which the headline asks
+  about and the scroll answers. Every dish is screened on the same dot grid
+  (`plateUp` in `press.ts`) so one can turn into the next.
 - The occasions accordion (`landing/occasions.tsx`) plays without hovering, on
   purpose: pictures take turns when side by side, and open with the scroll when
-  stacked. Keep its pause button; anything that moves by itself needs one.
+  stacked. No pause buttons on the landing page: the owner asked for them to go.
+  Reduced motion is the way to stop things there, so keep that working.
 - Coverage is one guest's plate, not a pile of servings: a dish counts at most
   one serving per guest, so spare servings of one dish never hide a shortage of
   another, and dishes are weighted by kind (mains most, drinks least). The rule

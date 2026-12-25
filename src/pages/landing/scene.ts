@@ -7,6 +7,7 @@ import Lenis from 'lenis'
 import type { DishKind } from '@/print/dishes'
 import type { Paper } from '@/print/inks'
 import { type Blob, type Composition, createPress, type Progress } from './press'
+import { nextSpecial } from './specials'
 import { SEATS } from './table'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -21,6 +22,9 @@ export interface SceneElements {
   openSeat: HTMLElement
 }
 
+/** Seconds each special stays on. */
+const TURN = 5
+
 export interface Scene {
   setPaper: (paper: Paper) => void
   destroy: () => void
@@ -30,7 +34,8 @@ export interface Scene {
 const isWide = () => window.matchMedia('(min-width: 860px) and (min-aspect-ratio: 21/20)').matches
 
 /** [x, y, radius, plate] in fractions of the view; radius of its short side.
- *  Kept clear of the headline: right of it when wide, below it when tall. */
+ *  Kept clear of the headline: right of it when wide, below it when tall.
+ *  The first and biggest holds the special. */
 const WIDE_BLOBS: [number, number, number, 0 | 1][] = [
   [0.79, 0.45, 0.27, 1],
   [0.94, 0.66, 0.22, 0],
@@ -56,7 +61,7 @@ const TALL_BLOBS: [number, number, number, 0 | 1][] = [
   [0.03, 0.83, 0.04, 0],
 ]
 
-function layout(width: number, height: number) {
+function layout(width: number, height: number, special: DishKind) {
   const wide = isWide()
   const short = Math.min(width, height)
   const blobs: Blob[] = (wide ? WIDE_BLOBS : TALL_BLOBS).map(([x, y, r, plate]) => ({
@@ -85,7 +90,7 @@ function layout(width: number, height: number) {
   const table = SEATS.flatMap((seat, i) =>
     seat.kind ? [{ kind: seat.kind as DishKind, ...seats[i], size }] : [],
   )
-  return { composition: { width, height, blobs, hero, table }, seats, size }
+  return { composition: { width, height, blobs, special, hero, table }, seats, size }
 }
 
 /** `onLost` fires if the phone reclaims the GPU; the caller starts over. */
@@ -98,13 +103,15 @@ export function createScene(
   if (!press) return null
 
   let paper = initialPaper
-  const progress: Progress = { intro: 0, gather: 0, spread: 0 }
+  let special = nextSpecial()
+  const progress: Progress = { intro: 0, open: 0, turn: 1, gather: 0, spread: 0 }
   const draw = () => press.draw(progress)
 
   const arrange = () => {
     const { clientWidth: width, clientHeight: height } = elements.canvas
-    const { composition, seats, size } = layout(width, height)
+    const { composition, seats, size } = layout(width, height, special)
     press.load(composition, paper)
+    elements.canvas.dataset.special = special
     elements.labels.forEach((label, i) => {
       label.style.left = `${seats[i].x}px`
       label.style.top = `${seats[i].y + size / 2 + 2}px`
@@ -121,6 +128,23 @@ export function createScene(
 
   const context = gsap.context(() => {
     gsap.to(progress, { intro: 1, duration: 1.1, ease: 'none', onUpdate: draw })
+    gsap.to(progress, { open: 1, duration: 0.8, delay: 0.5, ease: 'none', onUpdate: draw })
+
+    const change = gsap.fromTo(
+      progress,
+      { turn: 0 },
+      { turn: 1, duration: 0.9, ease: 'none', paused: true, immediateRender: false, onUpdate: draw },
+    )
+    const turns = gsap.delayedCall(TURN, () => {
+      // Once the scroll has taken the ink away there is nothing to change.
+      if (progress.gather === 0) {
+        special = nextSpecial()
+        press.serve(special)
+        elements.canvas.dataset.special = special
+        change.restart()
+      }
+      turns.restart(true)
+    })
 
     gsap
       .timeline({

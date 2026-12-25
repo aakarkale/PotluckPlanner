@@ -95,6 +95,22 @@ test.describe('landing page', () => {
     await expect(scene.getByRole('link', { name: 'Host a potluck' })).toBeHidden()
   })
 
+  test('dishes take turns in the big circle, and every visit starts with a new one', async ({
+    page,
+  }) => {
+    const circle = page.locator('canvas[data-special]')
+    const dish = () => circle.getAttribute('data-special')
+    await page.goto('/')
+    const first = (await dish())!
+    await expect(circle).not.toHaveAttribute('data-special', first, { timeout: 8000 })
+    const second = (await dish())!
+    await expect(circle).not.toHaveAttribute('data-special', second, { timeout: 8000 })
+
+    const third = (await dish())!
+    await page.reload()
+    expect(await dish()).not.toBe(third)
+  })
+
   test('tells the same story without motion when asked to', async ({ page }) => {
     const scripts: string[] = []
     page.on('request', (r) => r.resourceType() === 'script' && scripts.push(r.url()))
@@ -103,6 +119,14 @@ test.describe('landing page', () => {
     await expect(page.getByRole('heading', { name: 'Everybody brings something.' })).toBeVisible()
     await expect(page.getByTestId('table-scene')).toHaveCount(0)
     expect(scripts.filter((url) => /\/scene-/.test(url))).toEqual([])
+
+    // A new dish on every visit here too, but it never changes by itself.
+    const dish = () => page.locator('main canvas').first().getAttribute('data-dish')
+    const first = await dish()
+    await page.waitForTimeout(6000)
+    expect(await dish()).toBe(first)
+    await page.reload()
+    expect(await dish()).not.toBe(first)
   })
 
   test('the demo is claimable and fills a guest’s plate', async ({ page }) => {
@@ -136,12 +160,6 @@ test.describe('landing page', () => {
     await page.evaluate(`document.evaluate("//h2[starts-with(., 'Whatever')]", document).iterateNext().scrollIntoView()`)
     await expect(occasion('Cookout')).toHaveAttribute('aria-expanded', 'true')
     await expect(occasion('Taco night')).toHaveAttribute('aria-expanded', 'true')
-
-    // Anything that moves by itself can be stopped.
-    await page.getByRole('button', { name: 'Pause the pictures' }).click()
-    const stoppedAt = await page.locator('button[aria-expanded="true"]').textContent()
-    await page.waitForTimeout(3500)
-    await expect(page.locator('button[aria-expanded="true"]')).toHaveText(stoppedAt!)
   })
 
   test('on a phone, occasions open in order with the scroll', async ({ page }) => {
@@ -170,7 +188,6 @@ test.describe('landing page', () => {
       'Friendsgiving',
       'Cookie swap',
     ])
-    await expect(page.getByRole('button', { name: 'Pause the pictures' })).toHaveCount(0)
   })
 
   test('explains itself when its files are gone', async ({ page }) => {

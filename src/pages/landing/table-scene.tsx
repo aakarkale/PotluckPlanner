@@ -7,6 +7,7 @@ import { Link } from '@/lib/router'
 import { cn } from '@/lib/utils'
 import type { Paper } from '@/print/inks'
 import type { Scene } from './scene'
+import { nextSpecial } from './specials'
 import { SEATS } from './table'
 
 /** Needs motion to be welcome and enough height to lay a table on. */
@@ -46,15 +47,17 @@ function SeatLabel({ dish, who }: { dish: string; who: string | null }) {
   )
 }
 
-/** The same story without movement: one dish beside the pitch, then the table. */
+/** The same story without movement: one dish beside the pitch, then the table.
+ *  The dish is a different one on every visit, but it never changes by itself. */
 function StillTable() {
+  const [special] = useState(nextSpecial)
   return (
     <section>
       <div className="wide:grid-cols-[1.2fr_1fr] mx-auto grid max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-16">
         <div>
           <Pitch />
         </div>
-        <DishPrint kind="potato-salad" size={340} pitch={4.5} className="mx-auto" />
+        <DishPrint kind={special} size={340} pitch={4.5} className="mx-auto" />
       </div>
       <div className="mx-auto max-w-5xl px-4 pt-6 pb-10 text-center sm:px-6">
         <h2 className="font-display text-4xl text-balance sm:text-5xl">

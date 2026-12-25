@@ -3,6 +3,10 @@
 // printed as a table of dishes. The scroll position only changes two uniforms,
 // so tens of thousands of dots cost a phone almost nothing per frame.
 //
+// The special, the dish in the biggest blob, is a second set of dots. Every
+// dish is screened on the same grid there, so one turns into the next by
+// resizing dots where they stand.
+//
 // Two passes. The first writes ink coverage, one channel per plate, blended
 // with MAX so same-ink dots merge instead of darkening each other. The second
 // lays both plates on the paper, where overlapping inks really do multiply.
@@ -29,7 +33,9 @@ export interface Blob {
 export interface Composition {
   width: number
   height: number
+  /** The first one is the biggest, and holds the special. */
   blobs: Blob[]
+  special: DishKind
   hero: Placed
   table: Placed[]
 }
@@ -37,26 +43,44 @@ export interface Composition {
 export interface Progress {
   /** Blobs growing in on load. */
   intro: number
+  /** The first special arriving on its blob. */
+  open: number
+  /** The special before to the special now. */
+  turn: number
   /** Loose ink to one dish. */
   gather: number
   /** One dish to the full table. */
   spread: number
 }
 
-const DOT_VERTEX = `#version 300 es
+/** Puts a dot on the page. Shared by both sets of dots. */
+const PLACE = `
 in vec2 corner;
-in vec3 loose;
-in vec3 one;
-in vec3 many;
-in vec3 traits; // delay, plate, isBlob
 uniform vec2 view;
-uniform vec3 progress; // intro, gather, spread
 uniform float density;
 out vec2 offset;
 out float radius;
 flat out float plate;
 
 float ease(float t) { return t * t * (3.0 - 2.0 * t); }
+/** Blobs give way to the dots packed inside them. */
+float left(float gather) { return 1.0 - smoothstep(0.02, 0.34, gather); }
+void place(vec2 at, float r, float ink) {
+  radius = r * density;
+  plate = ink;
+  offset = corner * (radius + 1.0);
+  vec2 clip = (at * density + offset) / view * 2.0 - 1.0;
+  gl_Position = r < 0.05 ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(clip.x, -clip.y, 0.0, 1.0);
+}`
+
+const DOT_VERTEX = `#version 300 es
+${PLACE}
+in vec3 loose;
+in vec3 one;
+in vec3 many;
+in vec3 traits; // delay, plate, isBlob
+uniform vec3 progress; // intro, gather, spread
+
 float staggered(float t, float delay, float overlap) {
   return ease(clamp((t - delay * overlap) / (1.0 - overlap), 0.0, 1.0));
 }
@@ -78,21 +102,33 @@ void main() {
 
   float r = mix(mix(loose.z, one.z, g), many.z, s);
   if (traits.z > 0.5) {
-    // The solid blob gives way to the dots packed inside it.
     float grown = clamp((progress.x - delay * 0.55) / 0.45, 0.0, 1.0);
     float over = 1.0 + 2.2 * pow(grown - 1.0, 3.0) + 1.2 * pow(grown - 1.0, 2.0);
-    r = loose.z * over * (1.0 - smoothstep(0.02, 0.34, progress.y));
+    r = loose.z * over * left(progress.y);
     at = loose.xy;
   } else {
     r *= smoothstep(0.0, 0.03, progress.y);
   }
 
-  radius = r * density;
-  plate = traits.y;
-  offset = corner * (radius + 1.0);
-  vec2 pixel = at * density + offset;
-  vec2 clip = pixel / view * 2.0 - 1.0;
-  gl_Position = r < 0.05 ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(clip.x, -clip.y, 0.0, 1.0);
+  place(at, r, traits.y);
+}`
+
+const SPECIAL_VERTEX = `#version 300 es
+${PLACE}
+in vec2 spot;
+in vec4 traits; // radius before, radius now, distance from the middle, plate
+uniform vec2 middle;
+uniform vec3 progress; // open, turn, gather
+uniform float clearing;
+
+void main() {
+  float size = left(progress.z);
+  // Changes run outwards from the middle of the plate.
+  float turned = ease(clamp(progress.y * 1.7 - traits.z * 0.7, 0.0, 1.0));
+  float served = smoothstep(traits.z * 0.7, traits.z * 0.7 + 0.3, progress.x);
+  float wanted = clearing > 0.5 == traits.w > 1.5 ? 1.0 : 0.0;
+  float r = mix(traits.x, traits.y, turned) * served * size * wanted;
+  place(middle + spot * size, r, traits.w);
 }`
 
 const DOT_FRAGMENT = `#version 300 es
@@ -103,7 +139,10 @@ flat in float plate;
 out vec4 ink;
 void main() {
   float cover = clamp(radius + 0.5 - length(offset), 0.0, 1.0);
-  ink = plate < 0.5 ? vec4(cover, 0.0, 0.0, 1.0) : vec4(0.0, cover, 0.0, 1.0);
+  ink = plate < 0.5 ? vec4(cover, 0.0, 0.0, 1.0)
+    : plate < 1.5 ? vec4(0.0, cover, 0.0, 1.0)
+    // Clears the ink under the special, back to bare paper.
+    : vec4(1.0 - cover, 1.0 - cover, 0.0, 1.0);
 }`
 
 const PAPER_VERTEX = `#version 300 es
@@ -262,9 +301,55 @@ function compose(composition: Composition, dark: boolean): Float32Array {
   return new Float32Array(out)
 }
 
+/** Width of the special's artwork for a blob of radius 1. */
+const ARTWORK = 1.76
+const SPECIAL_FLOATS = 6
+
+/** Dots for the special, centred on 0,0: the ink it clears away, then its own
+ *  two plates. `before` is the last one served at the same size, which this one
+ *  grows out of. */
+function plateUp(kind: DishKind, radius: number, dark: boolean, before?: Float32Array): Float32Array {
+  const size = Math.round(radius * ARTWORK)
+  const pitch = Math.max(2.7, size / 92)
+  const paint = centred(paintDish(kind))
+  const cleared = new Float32Array(size * size)
+  const plates = separate(
+    (ctx) => {
+      paint(ctx, size, size)
+      const { data } = ctx.getImageData(0, 0, size, size)
+      // Only under solid artwork: a cast shadow falls on the ink of the blob.
+      for (let i = 0; i < cleared.length; i++) cleared[i] = data[i * 4 + 3] > 215 ? 1 : 0
+    },
+    size,
+    size,
+    dark,
+  )
+
+  const out: number[] = []
+  for (const [plate, ink, angle] of [
+    [2, cleared, BLUE_ANGLE],
+    [0, plates.blue, BLUE_ANGLE],
+    [1, plates.tomato, TOMATO_ANGLE],
+  ] as const) {
+    const dots = screen(ink, size, size, pitch, angle, true)
+    for (let i = 0; i < dots.length; i += 3) {
+      const x = dots[i] - size / 2
+      const y = dots[i + 1] - size / 2
+      const away = Math.hypot(x, y) / radius
+      if (away > 1) continue
+      // A little over, so no specks of the blob show between full-size dots.
+      const spare = plate === 2 && dots[i + 2] > pitch / 2 ? 1 : 0
+      out.push(x, y, before?.[out.length + 3] ?? 0, dots[i + 2] + spare, away, plate)
+    }
+  }
+  return new Float32Array(out)
+}
+
 export interface Press {
   /** Rebuild every dot for a new size, layout, or paper colour. */
   load: (composition: Composition, paper: Paper) => void
+  /** Put the next special on. `turn` runs from the one before to this one. */
+  serve: (kind: DishKind) => void
   draw: (progress: Progress) => void
   destroy: () => void
 }
@@ -275,9 +360,11 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
   if (!gl) return null
 
   let dotProgram: WebGLProgram
+  let specialProgram: WebGLProgram
   let paperProgram: WebGLProgram
   try {
     dotProgram = compile(gl, DOT_VERTEX, DOT_FRAGMENT)
+    specialProgram = compile(gl, SPECIAL_VERTEX, DOT_FRAGMENT)
     paperProgram = compile(gl, PAPER_VERTEX, PAPER_FRAGMENT)
   } catch {
     return null
@@ -301,6 +388,24 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
     gl.vertexAttribDivisor(location, 1)
   })
 
+  const special = gl.createBuffer()
+  const specialLayout = gl.createVertexArray()
+  gl.bindVertexArray(specialLayout)
+  gl.bindBuffer(gl.ARRAY_BUFFER, corners)
+  const specialCorner = gl.getAttribLocation(specialProgram, 'corner')
+  gl.enableVertexAttribArray(specialCorner)
+  gl.vertexAttribPointer(specialCorner, 2, gl.FLOAT, false, 0, 0)
+  gl.bindBuffer(gl.ARRAY_BUFFER, special)
+  for (const [name, length, start] of [
+    ['spot', 2, 0],
+    ['traits', 4, 2],
+  ] as const) {
+    const location = gl.getAttribLocation(specialProgram, name)
+    gl.enableVertexAttribArray(location)
+    gl.vertexAttribPointer(location, length, gl.FLOAT, false, SPECIAL_FLOATS * 4, start * 4)
+    gl.vertexAttribDivisor(location, 1)
+  }
+
   const paperLayout = gl.createVertexArray()
   gl.bindVertexArray(paperLayout)
   gl.bindBuffer(gl.ARRAY_BUFFER, corners)
@@ -315,6 +420,11 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
     view: at(dotProgram, 'view'),
     progress: at(dotProgram, 'progress'),
     density: at(dotProgram, 'density'),
+    specialView: at(specialProgram, 'view'),
+    specialProgress: at(specialProgram, 'progress'),
+    specialDensity: at(specialProgram, 'density'),
+    middle: at(specialProgram, 'middle'),
+    clearing: at(specialProgram, 'clearing'),
     paper: at(paperProgram, 'paper'),
     blue: at(paperProgram, 'blue'),
     tomato: at(paperProgram, 'tomato'),
@@ -324,6 +434,14 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
   let count = 0
   let density = 1
   let inks: Paper = 'light'
+  let cloth = { x: 0, y: 0, r: 0 }
+  let served: Float32Array = new Float32Array()
+
+  const plateSpecial = (kind: DishKind, before?: Float32Array) => {
+    served = plateUp(kind, cloth.r, inks === 'dark', before)
+    gl.bindBuffer(gl.ARRAY_BUFFER, special)
+    gl.bufferData(gl.ARRAY_BUFFER, served, gl.DYNAMIC_DRAW)
+  }
 
   return {
     load(composition, paper) {
@@ -347,7 +465,12 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
       count = instances.length / FLOATS
       gl.bindBuffer(gl.ARRAY_BUFFER, dots)
       gl.bufferData(gl.ARRAY_BUFFER, instances, gl.STATIC_DRAW)
+
+      cloth = composition.blobs[0]
+      plateSpecial(composition.special)
     },
+
+    serve: (kind) => plateSpecial(kind, served),
 
     draw(progress) {
       gl.viewport(0, 0, canvas.width, canvas.height)
@@ -364,6 +487,18 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
       gl.bindVertexArray(dotLayout)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
 
+      gl.useProgram(specialProgram)
+      gl.uniform2f(uniforms.specialView, canvas.width, canvas.height)
+      gl.uniform3f(uniforms.specialProgress, progress.open, progress.turn, progress.gather)
+      gl.uniform1f(uniforms.specialDensity, density)
+      gl.uniform2f(uniforms.middle, cloth.x, cloth.y)
+      gl.bindVertexArray(specialLayout)
+      for (const clearing of [1, 0]) {
+        gl.blendEquation(clearing ? gl.MIN : gl.MAX)
+        gl.uniform1f(uniforms.clearing, clearing)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, served.length / SPECIAL_FLOATS)
+      }
+
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.disable(gl.BLEND)
       gl.useProgram(paperProgram)
@@ -379,11 +514,14 @@ export function createPress(canvas: HTMLCanvasElement): Press | null {
     destroy() {
       gl.deleteBuffer(corners)
       gl.deleteBuffer(dots)
+      gl.deleteBuffer(special)
       gl.deleteVertexArray(dotLayout)
+      gl.deleteVertexArray(specialLayout)
       gl.deleteVertexArray(paperLayout)
       gl.deleteTexture(plates)
       gl.deleteFramebuffer(target)
       gl.deleteProgram(dotProgram)
+      gl.deleteProgram(specialProgram)
       gl.deleteProgram(paperProgram)
     },
   }

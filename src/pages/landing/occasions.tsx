@@ -1,7 +1,5 @@
-import { Pause, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PhotoPrint } from '@/components/photo-print'
-import { Button } from '@/components/ui/button'
 import { useMedia } from '@/hooks/use-media'
 import { cn } from '@/lib/utils'
 import brunch from '@/assets/photos/brunch.webp'
@@ -50,8 +48,9 @@ const OCCASIONS = [
   },
 ]
 
-/** How long each picture stays open when they take turns. */
-const TURN = 3000
+/** How long each picture stays open when they take turns: just enough to read
+ *  the longest caption. */
+const TURN = 2000
 /** How long the turns wait after someone picks a picture themselves. */
 const PATIENCE = 5000
 
@@ -67,7 +66,6 @@ export function Occasions() {
   const list = useRef<HTMLUListElement>(null)
   const [near, setNear] = useState(false)
   const [visible, setVisible] = useState(false)
-  const [paused, setPaused] = useState(false)
 
   const sideBySide = useMedia('(min-width: 64rem)') // Tailwind's `lg`
   const calm = useMedia('(prefers-reduced-motion: reduce)')
@@ -107,14 +105,14 @@ export function Occasions() {
 
   // Restarts with every picture, so each one gets its full turn.
   useEffect(() => {
-    if (!takesTurns || !visible || paused) return
+    if (!takesTurns || !visible) return
     const timer = setInterval(() => {
       if (performance.now() - pickedAt.current < PATIENCE) return
       if (list.current?.querySelector(':focus-visible')) return
       setOpen((i) => (i + 1) % OCCASIONS.length)
     }, TURN)
     return () => clearInterval(timer)
-  }, [takesTurns, visible, paused, open])
+  }, [takesTurns, visible, open])
 
   // Goes by progress through the whole list, whose height stays the same. The
   // panels themselves move as they open, so following those would flicker.
@@ -144,21 +142,9 @@ export function Occasions() {
       // answer that by moving the page.
       className="mx-auto max-w-6xl px-4 py-16 [overflow-anchor:none] sm:px-6 sm:py-24"
     >
-      <div className="flex items-end justify-between gap-4">
-        <h2 className="font-display text-5xl leading-none text-balance sm:text-7xl">
-          Whatever the table’s for
-        </h2>
-        {takesTurns && (
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={paused ? 'Play the pictures' : 'Pause the pictures'}
-            onClick={() => setPaused(!paused)}
-          >
-            {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
-          </Button>
-        )}
-      </div>
+      <h2 className="font-display text-5xl leading-none text-balance sm:text-7xl">
+        Whatever the table’s for
+      </h2>
       {/* Side by side, room is kept for a two-line caption so the page below
           does not move with every turn. */}
       <ul ref={list} className="mt-10 flex flex-col gap-3 lg:min-h-[32rem] lg:flex-row">
@@ -176,13 +162,13 @@ export function Occasions() {
                 mouse.current = spot
               }}
               className={cn(
-                'group relative min-w-0 transition-[flex-grow] duration-500 ease-out lg:basis-0',
+                'group relative min-w-0 transition-[flex-grow] duration-300 ease-out lg:basis-0',
                 isOpen ? 'lg:grow-[5]' : 'lg:grow',
               )}
             >
               <div
                 className={cn(
-                  'bg-secondary relative overflow-hidden rounded-xl transition-[height] duration-500 ease-out lg:h-[26rem]',
+                  'bg-secondary relative overflow-hidden rounded-xl transition-[height] duration-300 ease-out lg:h-[26rem]',
                   isOpen ? 'h-72 sm:h-96' : 'h-16 sm:h-20',
                 )}
               >
@@ -200,7 +186,7 @@ export function Occasions() {
                       />
                       <div
                         className={cn(
-                          'bg-secondary absolute inset-0 transition-opacity duration-500',
+                          'bg-secondary absolute inset-0 transition-opacity duration-300',
                           isOpen ? 'opacity-0' : 'opacity-100',
                         )}
                       >
@@ -225,7 +211,7 @@ export function Occasions() {
               </h3>
               <div
                 className={cn(
-                  'grid transition-[grid-template-rows,opacity,visibility] duration-500 ease-out',
+                  'grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-out',
                   isOpen ? 'visible grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0',
                 )}
               >
