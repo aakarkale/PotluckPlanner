@@ -93,7 +93,6 @@ test.describe('landing page', () => {
     }).toPass({ timeout: 5000 })
     // The pitch has made way, and is out of the tab order with it.
     await expect(scene.getByRole('link', { name: 'Host a potluck' })).toBeHidden()
-    await expect(scene.getByRole('button', { name: 'Pause the dishes' })).toBeHidden()
   })
 
   test('dishes take turns in the big circle, and every visit starts with a new one', async ({
@@ -104,13 +103,7 @@ test.describe('landing page', () => {
     await page.goto('/')
     const first = (await dish())!
     await expect(circle).not.toHaveAttribute('data-special', first, { timeout: 8000 })
-
-    // Anything that moves by itself can be stopped.
-    await page.getByRole('button', { name: 'Pause the dishes' }).click()
     const second = (await dish())!
-    await page.waitForTimeout(6000)
-    expect(await dish()).toBe(second)
-    await page.getByRole('button', { name: 'Play the dishes' }).click()
     await expect(circle).not.toHaveAttribute('data-special', second, { timeout: 8000 })
 
     const third = (await dish())!
@@ -130,7 +123,6 @@ test.describe('landing page', () => {
     // A new dish on every visit here too, but it never changes by itself.
     const dish = () => page.locator('main canvas').first().getAttribute('data-dish')
     const first = await dish()
-    await expect(page.getByRole('button', { name: 'Pause the dishes' })).toHaveCount(0)
     await page.waitForTimeout(6000)
     expect(await dish()).toBe(first)
     await page.reload()
@@ -168,12 +160,6 @@ test.describe('landing page', () => {
     await page.evaluate(`document.evaluate("//h2[starts-with(., 'Whatever')]", document).iterateNext().scrollIntoView()`)
     await expect(occasion('Cookout')).toHaveAttribute('aria-expanded', 'true')
     await expect(occasion('Taco night')).toHaveAttribute('aria-expanded', 'true')
-
-    // Anything that moves by itself can be stopped.
-    await page.getByRole('button', { name: 'Pause the pictures' }).click()
-    const stoppedAt = await page.locator('button[aria-expanded="true"]').textContent()
-    await page.waitForTimeout(3500)
-    await expect(page.locator('button[aria-expanded="true"]')).toHaveText(stoppedAt!)
   })
 
   test('on a phone, occasions open in order with the scroll', async ({ page }) => {
@@ -202,7 +188,6 @@ test.describe('landing page', () => {
       'Friendsgiving',
       'Cookie swap',
     ])
-    await expect(page.getByRole('button', { name: 'Pause the pictures' })).toHaveCount(0)
   })
 
   test('explains itself when its files are gone', async ({ page }) => {

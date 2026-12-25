@@ -20,8 +20,6 @@ export interface SceneElements {
   finale: HTMLElement
   labels: HTMLElement[]
   openSeat: HTMLElement
-  /** The button that stops the specials from changing. */
-  stop: HTMLElement
 }
 
 /** Seconds each special stays on. */
@@ -29,7 +27,6 @@ const TURN = 5
 
 export interface Scene {
   setPaper: (paper: Paper) => void
-  setPaused: (paused: boolean) => void
   destroy: () => void
 }
 
@@ -115,10 +112,6 @@ export function createScene(
     const { composition, seats, size } = layout(width, height, special)
     press.load(composition, paper)
     elements.canvas.dataset.special = special
-    // On the rim of the circle it stops, at half past seven.
-    const [circle] = composition.blobs
-    elements.stop.style.left = `${circle.x - circle.r * 0.92 * Math.SQRT1_2}px`
-    elements.stop.style.top = `${circle.y + circle.r * 0.92 * Math.SQRT1_2}px`
     elements.labels.forEach((label, i) => {
       label.style.left = `${seats[i].x}px`
       label.style.top = `${seats[i].y + size / 2 + 2}px`
@@ -133,18 +126,16 @@ export function createScene(
     draw()
   }
 
-  let turns: gsap.core.Tween | undefined
   const context = gsap.context(() => {
     gsap.to(progress, { intro: 1, duration: 1.1, ease: 'none', onUpdate: draw })
     gsap.to(progress, { open: 1, duration: 0.8, delay: 0.5, ease: 'none', onUpdate: draw })
-    gsap.fromTo(elements.stop, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, delay: 1.1 })
 
     const change = gsap.fromTo(
       progress,
       { turn: 0 },
       { turn: 1, duration: 0.9, ease: 'none', paused: true, immediateRender: false, onUpdate: draw },
     )
-    turns = gsap.delayedCall(TURN, () => {
+    const turns = gsap.delayedCall(TURN, () => {
       // Once the scroll has taken the ink away there is nothing to change.
       if (progress.gather === 0) {
         special = nextSpecial()
@@ -152,7 +143,7 @@ export function createScene(
         elements.canvas.dataset.special = special
         change.restart()
       }
-      turns?.restart(true)
+      turns.restart(true)
     })
 
     gsap
@@ -212,11 +203,6 @@ export function createScene(
       if (next === paper) return
       paper = next
       arrange()
-    },
-    setPaused(paused) {
-      // Playing again gives the dish on show its full turn.
-      if (paused) turns?.pause()
-      else turns?.restart(true)
     },
     destroy() {
       gsap.ticker.remove(tick)
