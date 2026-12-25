@@ -1,3 +1,4 @@
+import { Pause, Play } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useEffect, useRef, useState } from 'react'
 import { DishPrint } from '@/components/dish-print'
@@ -7,6 +8,7 @@ import { Link } from '@/lib/router'
 import { cn } from '@/lib/utils'
 import type { Paper } from '@/print/inks'
 import type { Scene } from './scene'
+import { nextSpecial } from './specials'
 import { SEATS } from './table'
 
 /** Needs motion to be welcome and enough height to lay a table on. */
@@ -46,15 +48,17 @@ function SeatLabel({ dish, who }: { dish: string; who: string | null }) {
   )
 }
 
-/** The same story without movement: one dish beside the pitch, then the table. */
+/** The same story without movement: one dish beside the pitch, then the table.
+ *  The dish is a different one on every visit, but it never changes by itself. */
 function StillTable() {
+  const [special] = useState(nextSpecial)
   return (
     <section>
       <div className="wide:grid-cols-[1.2fr_1fr] mx-auto grid max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-16">
         <div>
           <Pitch />
         </div>
-        <DishPrint kind="potato-salad" size={340} pitch={4.5} className="mx-auto" />
+        <DishPrint kind={special} size={340} pitch={4.5} className="mx-auto" />
       </div>
       <div className="mx-auto max-w-5xl px-4 pt-6 pb-10 text-center sm:px-6">
         <h2 className="font-display text-4xl text-balance sm:text-5xl">
@@ -85,6 +89,7 @@ export function TableScene() {
   const [animate, setAnimate] = useState(() => window.matchMedia(CAN_ANIMATE).matches)
   // Bumped to rebuild the canvas from scratch when the GPU context is lost.
   const [attempt, setAttempt] = useState(0)
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
     const query = window.matchMedia(CAN_ANIMATE)
@@ -97,13 +102,22 @@ export function TableScene() {
   return (
     <MovingTable
       key={attempt}
+      paused={paused}
+      onPause={setPaused}
       onUnsupported={() => setAnimate(false)}
       onLost={() => setAttempt((n) => n + 1)}
     />
   )
 }
 
-function MovingTable({ onUnsupported, onLost }: { onUnsupported: () => void; onLost: () => void }) {
+interface MovingTableProps {
+  paused: boolean
+  onPause: (paused: boolean) => void
+  onUnsupported: () => void
+  onLost: () => void
+}
+
+function MovingTable({ paused, onPause, onUnsupported, onLost }: MovingTableProps) {
   const { resolvedTheme } = useTheme()
   const paper: Paper = resolvedTheme === 'dark' ? 'dark' : 'light'
   const latestPaper = useRef(paper)
@@ -116,6 +130,9 @@ function MovingTable({ onUnsupported, onLost }: { onUnsupported: () => void; onL
   const finale = useRef<HTMLDivElement>(null)
   const openSeat = useRef<HTMLSpanElement>(null)
   const labels = useRef<HTMLUListElement>(null)
+  const stop = useRef<HTMLButtonElement>(null)
+  const latestPaused = useRef(paused)
+  latestPaused.current = paused
   const scene = useRef<Scene | null>(null)
   const callbacks = useRef({ onUnsupported, onLost })
   callbacks.current = { onUnsupported, onLost }
@@ -134,12 +151,14 @@ function MovingTable({ onUnsupported, onLost }: { onUnsupported: () => void; onL
             answer: answer.current!,
             finale: finale.current!,
             openSeat: openSeat.current!,
+            stop: stop.current!,
             labels: Array.from(labels.current!.children) as HTMLElement[],
           },
           latestPaper.current,
           () => callbacks.current.onLost(),
         )
         if (!scene.current) callbacks.current.onUnsupported()
+        else if (latestPaused.current) scene.current.setPaused(true)
       })
       .catch(() => {
         if (!cancelled) callbacks.current.onUnsupported()
@@ -166,6 +185,20 @@ function MovingTable({ onUnsupported, onLost }: { onUnsupported: () => void; onL
               <Pitch />
             </div>
           </div>
+          {/* Placed and shown by the scene, once there is something to stop. */}
+          <Button
+            ref={stop}
+            variant="outline"
+            size="icon"
+            className="invisible absolute -mt-5 -ml-5"
+            aria-label={paused ? 'Play the dishes' : 'Pause the dishes'}
+            onClick={() => {
+              onPause(!paused)
+              scene.current?.setPaused(!paused)
+            }}
+          >
+            {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
+          </Button>
         </div>
 
         <div ref={answer} className="invisible absolute inset-0">

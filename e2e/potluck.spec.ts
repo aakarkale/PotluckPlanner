@@ -93,6 +93,29 @@ test.describe('landing page', () => {
     }).toPass({ timeout: 5000 })
     // The pitch has made way, and is out of the tab order with it.
     await expect(scene.getByRole('link', { name: 'Host a potluck' })).toBeHidden()
+    await expect(scene.getByRole('button', { name: 'Pause the dishes' })).toBeHidden()
+  })
+
+  test('dishes take turns in the big circle, and every visit starts with a new one', async ({
+    page,
+  }) => {
+    const circle = page.locator('canvas[data-special]')
+    const dish = () => circle.getAttribute('data-special')
+    await page.goto('/')
+    const first = (await dish())!
+    await expect(circle).not.toHaveAttribute('data-special', first, { timeout: 8000 })
+
+    // Anything that moves by itself can be stopped.
+    await page.getByRole('button', { name: 'Pause the dishes' }).click()
+    const second = (await dish())!
+    await page.waitForTimeout(6000)
+    expect(await dish()).toBe(second)
+    await page.getByRole('button', { name: 'Play the dishes' }).click()
+    await expect(circle).not.toHaveAttribute('data-special', second, { timeout: 8000 })
+
+    const third = (await dish())!
+    await page.reload()
+    expect(await dish()).not.toBe(third)
   })
 
   test('tells the same story without motion when asked to', async ({ page }) => {
@@ -103,6 +126,15 @@ test.describe('landing page', () => {
     await expect(page.getByRole('heading', { name: 'Everybody brings something.' })).toBeVisible()
     await expect(page.getByTestId('table-scene')).toHaveCount(0)
     expect(scripts.filter((url) => /\/scene-/.test(url))).toEqual([])
+
+    // A new dish on every visit here too, but it never changes by itself.
+    const dish = () => page.locator('main canvas').first().getAttribute('data-dish')
+    const first = await dish()
+    await expect(page.getByRole('button', { name: 'Pause the dishes' })).toHaveCount(0)
+    await page.waitForTimeout(6000)
+    expect(await dish()).toBe(first)
+    await page.reload()
+    expect(await dish()).not.toBe(first)
   })
 
   test('the demo is claimable and fills a guest’s plate', async ({ page }) => {
